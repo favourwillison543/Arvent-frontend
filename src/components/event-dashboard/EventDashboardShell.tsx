@@ -134,7 +134,7 @@ export default function EventDashboardShell({ children }: { children: ReactNode 
   return (
     <ThemeShell draft={event.draft}>
       <DashboardContext.Provider
-        value={{ id, event, updateGuest, addGuest, deleteGuest }}
+        value={{ id, event, updateGuest, addGuest, deleteGuest, retry }}
       >
         {/* The rail lives here so it shows on every tab and never remounts. */}
         <ActionsProvider>

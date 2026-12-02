@@ -20,6 +20,8 @@ export type DashboardCtx = {
   updateGuest: (guestId: string, patch: GuestPatch) => void;
   addGuest: (guest: NewGuest) => void;
   deleteGuest: (guestId: string) => void;
+  /** Re-read the event, guests and door list (after a settings change). */
+  retry: () => void;
 };
 
 export const DashboardContext = createContext<DashboardCtx | null>(null);

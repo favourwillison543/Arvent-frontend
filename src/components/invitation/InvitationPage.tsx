@@ -36,6 +36,7 @@ import InvitationSurface from "./InvitationSurface";
 import InvitationTiles from "./InvitationTiles";
 import InvitationMemories, { type MemoryPhoto } from "./InvitationMemories";
 import InvitationSimilar from "./InvitationSimilar";
+import InvitationGuestList from "./InvitationGuestList";
 import { RsvpPanel, RsvpMobileBar, RsvpSheet } from "./RsvpPanel";
 import ReminderDialog from "./ReminderDialog";
 import { guestTokenFrom } from "./GuestPass";
@@ -387,6 +388,7 @@ export function InvitationPage() {
         about={<InvitationAbout facts={facts} />}
         extras={
           <>
+            <InvitationGuestList slug={slug} />
             <InvitationMemories
               slug={slug}
               title={draft.title}

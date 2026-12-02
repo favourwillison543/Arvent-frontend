@@ -171,6 +171,7 @@ export function useGuest(
     void queryClient.invalidateQueries({ queryKey });
     // The remaining-seats count on the invitation changes with every reply.
     if (slug) void queryClient.invalidateQueries({ queryKey: ["public-event", slug] });
+    if (slug) void queryClient.invalidateQueries({ queryKey: ["public-guest-list", slug] });
   };
 
   const rsvpMutation = useMutation({

@@ -1,14 +1,28 @@
+"use client";
+
+import { useEffect } from "react";
+
 import Select from "@/components/ui/Select";
+import { usePlan } from "@/hooks/usePlan";
 import { Toggle } from "./controls";
 import type { EventDraft, Update } from "./draft";
 
+const MB = 1024 * 1024;
+
 const storageOptions = [
-  { bytes: 256 * 1024 * 1024, label: "256 MB" },
-  { bytes: 1024 * 1024 * 1024, label: "1 GB" },
-  { bytes: 2 * 1024 * 1024 * 1024, label: "2 GB" },
-  { bytes: 5 * 1024 * 1024 * 1024, label: "5 GB" },
+  { bytes: 256 * MB, label: "256 MB" },
+  { bytes: 500 * MB, label: "500 MB" },
+  { bytes: 1024 * MB, label: "1 GB" },
+  { bytes: 2048 * MB, label: "2 GB" },
 ];
 
+const photoOptions = [20, 50, 100];
+
+/**
+ * Memories settings, limited to what the organiser's plan allows (free: 500 MB,
+ * 20 photos). Only allowed values are offered, an out-of-range saved value is
+ * pulled back to the cap, and the API validates the same limits.
+ */
 export default function MemoriesSettings({
   draft,
   update,
@@ -16,6 +30,22 @@ export default function MemoriesSettings({
   draft: EventDraft;
   update: Update;
 }) {
+  const { plan, memoriesCaps } = usePlan();
+  const storage = storageOptions.filter((o) => o.bytes <= memoriesCaps.maxStorageBytes);
+  const photos = photoOptions.filter((n) => memoriesCaps.maxPhotos === null || n <= memoriesCaps.maxPhotos);
+  const maxStorage = storage[storage.length - 1]?.bytes ?? memoriesCaps.maxStorageBytes;
+  const maxPhotos = photos[photos.length - 1] ?? memoriesCaps.maxPhotos ?? 20;
+
+  // A value saved before these limits (or picked on another plan) is clamped, not sent as-is.
+  useEffect(() => {
+    if (draft.memoriesStorageLimitBytes !== undefined && draft.memoriesStorageLimitBytes > maxStorage) {
+      update("memoriesStorageLimitBytes", maxStorage);
+    }
+    if (draft.memoriesPhotoLimit !== undefined && draft.memoriesPhotoLimit > maxPhotos) {
+      update("memoriesPhotoLimit", maxPhotos);
+    }
+  }, [draft.memoriesStorageLimitBytes, draft.memoriesPhotoLimit, maxStorage, maxPhotos, update]);
+
   return (
     <section
       className="border-t border-border pt-5"
@@ -56,12 +86,12 @@ export default function MemoriesSettings({
 
           <Select
             label="Shared photo storage"
-            value={draft.memoriesStorageLimitBytes}
+            value={Math.min(draft.memoriesStorageLimitBytes ?? maxStorage, maxStorage)}
             onChange={(event) =>
               update("memoriesStorageLimitBytes", Number(event.target.value))
             }
           >
-            {storageOptions.map((option) => (
+            {storage.map((option) => (
               <option key={option.bytes} value={option.bytes}>
                 {option.label} per event
               </option>
@@ -70,12 +100,12 @@ export default function MemoriesSettings({
 
           <Select
             label="Total photo slots for this event"
-            value={draft.memoriesPhotoLimit}
+            value={Math.min(draft.memoriesPhotoLimit ?? maxPhotos, maxPhotos)}
             onChange={(event) =>
               update("memoriesPhotoLimit", Number(event.target.value))
             }
           >
-            {[20, 50, 100].map((limit) => (
+            {photos.map((limit) => (
               <option key={limit} value={limit}>
                 {limit} photos shared by all guests
               </option>
@@ -98,6 +128,7 @@ export default function MemoriesSettings({
 
           <p className="text-2xs leading-relaxed text-muted-foreground">
             The photo slots are shared across guests. Max 20 MB per photo.
+            {plan === "free" && " The free plan includes up to 500 MB and 20 photos per event."}
           </p>
         </div>
       ) : (
@@ -108,4 +139,3 @@ export default function MemoriesSettings({
     </section>
   );
 }
-

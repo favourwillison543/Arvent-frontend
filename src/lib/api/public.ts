@@ -330,3 +330,19 @@ export function previewReconfirmLink(token: string) {
 export function respondReconfirmLink(token: string, attending: boolean) {
   return http.post<ReconfirmLinkAnswer>(endpoints.public.reconfirmLinkRespond, { token, attending });
 }
+
+/** `GET /public/events/{slug}/guest-list`: hidden unless the host shows the guest list. */
+export type PublicGuestList =
+  | { visible: false }
+  | {
+      visible: true;
+      /** People coming: going guests plus everyone they bring. */
+      peopleGoing: number;
+      guestsGoing: number;
+      guests: { name: string; partySize: number }[];
+      truncated: boolean;
+    };
+
+export function getPublicGuestList(slug: string) {
+  return http.get<PublicGuestList>(endpoints.public.guestList(slug));
+}

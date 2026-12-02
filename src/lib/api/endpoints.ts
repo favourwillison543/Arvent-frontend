@@ -75,6 +75,8 @@ export const endpoints = {
     event: (slug: string) => `/public/events/${slug}`,
     /** This browser's saved RSVP for the event; always 200 (`guest: null` when none). */
     myRsvp: (slug: string) => `/public/events/${slug}/my-rsvp`,
+    /** Who's coming (first names + party size), when the host shows the guest list. */
+    guestList: (slug: string) => `/public/events/${slug}/guest-list`,
     /** "Access my guest pass" on a new device: pass reference → email code → session. */
     passRecoveryRequest: (slug: string) => `/public/events/${slug}/guest-access/pass/request-code`,
     passRecoveryVerify: (slug: string) => `/public/events/${slug}/guest-access/pass/verify`,

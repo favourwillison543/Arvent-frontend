@@ -11,6 +11,7 @@ import {
 } from "react";
 import Button from "@/components/ui/Button";
 import { ActionRail, RailButton } from "@/components/ui/ActionRail";
+import { SettingsPanel } from "./SettingsPanel";
 import { Chip } from "@/components/ui/Chip";
 import Select from "@/components/ui/Select";
 import { computeStats } from "@/lib/utils/seats";
@@ -26,7 +27,7 @@ import UpdatesPage from "./UpdatesPage";
 import { useDeleteEvent, useDuplicateEvent } from "@/hooks/useEvents";
 
 
-type Panel = "guests" | "invite" | "more" | "updates" | null;
+type Panel = "guests" | "invite" | "more" | "updates" | "settings" | null;
 type GuestFilter = "all" | "going" | "maybe" | "declined";
 
 const GUEST_PAGE = 8;
@@ -90,12 +91,18 @@ const editEvent = () => {
           icon={<Glyph name="invite" size={24} />}
         />
         <RailButton
+          label="Settings"
+          onClick={() => setPanel("settings")}
+          icon={<Glyph name="settings" size={24} />}
+        />
+        <RailButton
           label="More"
           onClick={() => setPanel("more")}
           icon={<Glyph name="more" size={24} />}
         />
       </ActionRail>
       {panel === "guests" && <GuestPanel onClose={() => setPanel(null)} />}
+      {panel === "settings" && <SettingsPanel onClose={() => setPanel(null)} />}
       {panel === "invite" && <InviteDialog onClose={() => setPanel(null)} />}
       {panel === "more" && <MoreMenu onClose={() => setPanel(null)} onEdit={editEvent} />}
       {panel === "updates" && <UpdatesPage onClose={() => setPanel(null)} />}
