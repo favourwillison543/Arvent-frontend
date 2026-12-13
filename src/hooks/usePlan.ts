@@ -1,9 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
+import { usePaymentCheck } from "@/hooks/usePaymentCheck";
 import {
   getMyPlan,
   getPlanCatalog,
@@ -53,13 +53,9 @@ export function usePlanCheckout() {
   return { checkout: mutation.mutateAsync, isStarting: mutation.isPending, startingPlan: mutation.variables };
 }
 
-/** About 90 seconds of checks after returning from Paystack; the webhook still applies a later payment. */
-const MAX_CHECKS = 36;
-
 export function usePlanPurchase(id: string) {
   const queryClient = useQueryClient();
-  const [startedAt] = useState(() => Date.now());
-  const query = useQuery({
+  const check = usePaymentCheck({
     queryKey: planKeys.purchase(id),
     queryFn: async () => {
       const res = await getPlanPurchase(id);
@@ -67,17 +63,12 @@ export function usePlanPurchase(id: string) {
       return res;
     },
     enabled: !!id,
-    refetchInterval: (q) => {
-      const status = q.state.data?.purchase.status;
-      if (status && status !== "pending") return false;
-      return q.state.dataUpdateCount >= MAX_CHECKS ? false : 2500;
-    },
+    settled: (d) => d.purchase.status !== "pending",
   });
 
   return {
-    purchase: query.data?.purchase,
-    error: query.error,
-    // Polling stops after MAX_CHECKS × 2.5 s; past that, say so instead of spinning forever.
-    gaveUp: query.data?.purchase.status === "pending" && query.dataUpdatedAt - startedAt >= (MAX_CHECKS - 1) * 2500,
+    purchase: check.data?.purchase,
+    error: check.refused,
+    gaveUp: check.gaveUp,
   };
 }

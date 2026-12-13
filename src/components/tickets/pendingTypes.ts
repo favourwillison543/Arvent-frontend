@@ -26,6 +26,34 @@ export function loadPending(eventId: string): TicketTypeInput[] {
   }
 }
 
+const withoutName = (eventId: string, name: string) =>
+  loadPending(eventId).filter(
+    (t) => t.name.toLowerCase() !== name.toLowerCase(),
+  );
+
+/** Keeps one more type waiting for seats. The same name replaces the earlier try. */
+export function addPending(eventId: string, type: TicketTypeInput) {
+  savePending(eventId, [...withoutName(eventId, type.name), type]);
+}
+
+/** Saved by hand after all: it must not be added a second time. */
+export function dropPending(eventId: string, name: string) {
+  savePending(eventId, withoutName(eventId, name));
+}
+
+/**
+ * The total seats the event must have for `extra` more tickets, or `null` when
+ * buying wouldn't help: the event already owns enough seats, and its own guest
+ * limit is what is set too low.
+ */
+export function seatsNeeded(
+  capacity: { committedSeats: number; authorisedCapacity: number },
+  extra: number,
+): number | null {
+  const total = capacity.committedSeats + extra;
+  return total > capacity.authorisedCapacity ? total : null;
+}
+
 /** Creates what it can, in order; keeps the rest. Returns how many were added. */
 export async function applyPending(
   eventId: string,

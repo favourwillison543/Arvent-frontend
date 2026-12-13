@@ -268,13 +268,22 @@ export function BuySeatsDialog({
   eventId,
   usage: data,
   onClose,
+  suggested,
+  reason,
+  onPay,
 }: {
   eventId: string;
   usage: EventUsage;
   onClose: () => void;
+  /** The total to start from, when something needs a known number of seats. */
+  suggested?: number;
+  /** Why the organiser was sent here. */
+  reason?: string;
+  /** Runs just before leaving for Paystack. */
+  onPay?: () => void;
 }) {
   const current = data.capacity.authorisedCapacity;
-  const [target, setTarget] = useState(String(current + 10));
+  const [target, setTarget] = useState(String(suggested ?? current + 10));
   const [quote, setQuote] = useState<CapacityQuote | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -296,11 +305,13 @@ export function BuySeatsDialog({
 
   const pay = async () => {
     setBusy(true);
+    onPay?.();
     if (!(await checkoutSeats(eventId, wanted))) setBusy(false);
   };
 
   return (
     <Modal title="Add seats" onClose={onClose}>
+      {reason && <p className="mb-3 text-sm font-semibold">{reason}</p>}
       <p className="text-sm text-muted-foreground">
         This event can hold {current} people. Extra seats are{" "}
         {naira(data.capacity.seatPriceKobo)} each and are added once payment is

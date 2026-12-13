@@ -11,17 +11,31 @@ import { useAuth } from "@/hooks/useAuth";
 import {
   payouts,
   ticketing,
+  usage,
+  type EventUsage,
   type TicketType,
   type TicketTypeInput,
 } from "@/lib/api/billing";
 import { describeError } from "@/lib/http/errorMessage";
+import { ApiError } from "@/lib/http/errors";
+import {
+  BuyMoreButton,
+  BuySeatsDialog,
+  usageKey,
+} from "@/components/usage/UsageCard";
 
 import TicketTypeDialog from "./TicketTypeDialog";
 import SalesPanel from "./SalesPanel";
 import TicketLook from "./TicketLook";
 import PublishChecklist from "./PublishChecklist";
 import TicketTypeList from "./TicketTypeList";
-import { applyPending, loadPending } from "./pendingTypes";
+import {
+  addPending,
+  applyPending,
+  dropPending,
+  loadPending,
+  seatsNeeded,
+} from "./pendingTypes";
 
 export const ticketTypesKey = (eventId: string) =>
   ["ticket-types", eventId] as const;
@@ -49,6 +63,13 @@ export default function TicketsPage() {
   const [removing, setRemoving] = useState<TicketType | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingLeft, setPendingLeft] = useState(0);
+  // Too few seats for a ticket type: the seat purchase opens in place of an error.
+  const [seats, setSeats] = useState<{
+    usage: EventUsage;
+    total: number;
+    /** A new type waits on this device and is added once the seats are paid. */
+    type?: TicketTypeInput;
+  } | null>(null);
 
   // Ticket types set up during creation that didn't fit yet (seats unpaid):
   // try again whenever this tab opens, e.g. after the seat payment.
@@ -86,10 +107,45 @@ export default function TicketsPage() {
     );
   }
 
+  /** Opens "Add seats" when `cause` is a lack of seats that buying can fix. */
+  const offerSeats = async (
+    cause: unknown,
+    extra: number,
+    type?: TicketTypeInput,
+  ) => {
+    if (
+      !(cause instanceof ApiError) ||
+      cause.code !== "TICKET_INVENTORY_EXCEEDS_CAPACITY"
+    )
+      return false;
+    const data = await queryClient
+      .fetchQuery({
+        queryKey: usageKey(id),
+        queryFn: () => usage.overview(id),
+        staleTime: 0,
+      })
+      .catch(() => null);
+    const total = data && seatsNeeded(data.capacity, extra);
+    if (!data?.paymentsAvailable || !total) return false;
+    setSeats({ usage: data, total, type });
+    return true;
+  };
+
   const save = async (input: TicketTypeInput) => {
-    if (editing && editing !== "new")
-      await ticketing.updateType(id, editing.id, input);
-    else await ticketing.createType(id, input);
+    const current = editing && editing !== "new" ? editing : null;
+    try {
+      if (current) await ticketing.updateType(id, current.id, input);
+      else await ticketing.createType(id, input);
+    } catch (cause) {
+      const extra = input.quantityTotal - (current?.quantityTotal ?? 0);
+      if (await offerSeats(cause, extra, current ? undefined : input))
+        return false;
+      throw cause;
+    }
+    if (!current) {
+      dropPending(id, input.name);
+      setPendingLeft(loadPending(id).length);
+    }
     refresh();
     toast.success("Ticket type saved.");
   };
@@ -100,7 +156,13 @@ export default function TicketsPage() {
       await ticketing.updateType(id, type.id, { isActive: !type.isActive });
       refresh();
     } catch (cause) {
-      toast.error(describeError(cause, "We couldn’t change this ticket type."));
+      // Resuming takes back the seats of the tickets that aren't sold yet.
+      const extra =
+        type.quantityTotal - type.quantitySold - type.quantityReserved;
+      if (!(await offerSeats(cause, extra)))
+        toast.error(
+          describeError(cause, "We couldn’t change this ticket type."),
+        );
     } finally {
       setBusy(false);
     }
@@ -148,15 +210,18 @@ export default function TicketsPage() {
   ];
 
   return (
-    <div className="grid w-full gap-6 text-foreground lg:grid-cols-12">
-      {/* Left: what's for sale and how it's selling. Right: getting live and the look. */}
+    <div className="grid w-full items-start gap-6 text-foreground lg:grid-cols-12">
+      {/* Left: what is for sale and how it is selling. Right: getting live and the look. */}
       <div className="min-w-0 space-y-6 lg:col-span-7">
         {pendingLeft > 0 && !readOnly && (
-          <p className="rounded-panel border border-border bg-surface px-4 py-3 text-sm">
-            {pendingLeft} ticket type{pendingLeft === 1 ? "" : "s"} from setup
-            need more seats than this event has. Add seats on the overview, and
-            they’re added here automatically.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface px-4 py-3 text-sm">
+            <p className="min-w-0 flex-1">
+              {pendingLeft} ticket type{pendingLeft === 1 ? "" : "s"} waiting
+              for more seats. Once the seats are paid for, they’re added here
+              automatically.
+            </p>
+            <BuyMoreButton eventId={id} kind="seats" variant="primary" />
+          </div>
         )}
         <TicketTypeList
           types={types}
@@ -191,7 +256,27 @@ export default function TicketsPage() {
         <TicketTypeDialog
           type={editing === "new" ? undefined : editing}
           onSave={save}
-          onClose={() => setEditing(null)}
+          // Esc reaches both dialogs: it closes the one on top only.
+          onClose={() => {
+            if (!seats) setEditing(null);
+          }}
+        />
+      )}
+
+      {seats && (
+        <BuySeatsDialog
+          eventId={id}
+          usage={seats.usage}
+          suggested={seats.total}
+          reason={
+            seats.type
+              ? `You need ${seats.total} seats in total for “${seats.type.name}”. We’ll add this ticket type for you after payment.`
+              : `You need ${seats.total} seats in total for this change. Make it again after payment.`
+          }
+          onPay={() => {
+            if (seats.type) addPending(id, seats.type);
+          }}
+          onClose={() => setSeats(null)}
         />
       )}
 

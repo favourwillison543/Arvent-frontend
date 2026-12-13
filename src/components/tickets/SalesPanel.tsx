@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import Button from "@/components/ui/Button";
+import { Collapsible } from "@/components/ui/Collapsible";
 import Input from "@/components/ui/Input";
 import SectionHeader from "@/components/ui/SectionHeader";
 import Select from "@/components/ui/Select";
@@ -55,28 +56,18 @@ export default function SalesPanel({ eventId }: { eventId: string }) {
           </p>
         ) : (
           <>
-            <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-panel border border-border bg-surface p-4 sm:grid-cols-4">
               <Figure
-                label="Gross ticket sales"
+                label="Ticket sales"
                 value={naira(s.grossSalesKobo)}
               />
               <Figure
-                label={`Arvent’s share (${s.commissionRate})`}
-                value={naira(s.commissionKobo)}
-                note="Payment processing is paid from this, not from your share"
-              />
-              <Figure
-                label="Your proceeds (estimated)"
+                label="You receive (est.)"
                 value={naira(s.estimatedProceedsKobo)}
-                note="96% of ticket sales, less refunds"
+                note="96%, less refunds"
               />
               <Figure
-                label="Arvent service charges"
-                value={naira(s.buyerChargesKobo)}
-                note="₦100 per order, paid by buyers on top of the tickets. Not from your share"
-              />
-              <Figure
-                label="Confirmed proceeds"
+                label="Confirmed"
                 value={naira(s.confirmedProceedsKobo)}
                 note={`${s.paymentsWithConfirmedSplit} of ${s.paymentsVerified} payments`}
               />
@@ -113,7 +104,7 @@ function Figure({
   note?: string;
 }) {
   return (
-    <div className="rounded-panel border border-border bg-surface p-4">
+    <div className="min-w-0">
       <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
       <dd className="mt-1 font-display text-xl font-bold tabular-nums">
         {value}
@@ -158,12 +149,11 @@ function OrdersList({ eventId }: { eventId: string }) {
   };
 
   return (
-    <section>
-      <SectionHeader
-        title="Orders"
-        description="Buyers’ contact details are for running this event only."
-      />
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+    <Collapsible
+      title="Orders"
+      description="Who bought, and resend their tickets. Contact details are for running this event only."
+    >
+      <div className="flex flex-col gap-3 sm:flex-row">
         <Input
           aria-label="Search orders"
           placeholder="Search name, email or reference"
@@ -217,7 +207,7 @@ function OrdersList({ eventId }: { eventId: string }) {
               </div>
               <div className="text-right">
                 <p className="font-semibold tabular-nums">
-                  {naira(order.totalKobo)}
+                  {naira(order.subtotalKobo)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {ORDER_STATUS[order.status]}
@@ -249,6 +239,6 @@ function OrdersList({ eventId }: { eventId: string }) {
           Show more
         </Button>
       )}
-    </section>
+    </Collapsible>
   );
 }

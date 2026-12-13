@@ -39,6 +39,7 @@ export default function TicketTypeDialog({
   onClose,
 }: {
   type?: TicketType;
+  /** Resolves to `false` when nothing was saved yet, so the form stays open as it is. */
   onSave: (input: TicketTypeInput) => Promise<unknown>;
   onClose: () => void;
 }) {
@@ -97,7 +98,7 @@ export default function TicketTypeDialog({
     setBusy(true);
     setError("");
     try {
-      await onSave({
+      const saved = await onSave({
         name: name.trim(),
         description: description.trim() || null,
         priceKobo,
@@ -106,7 +107,8 @@ export default function TicketTypeDialog({
         salesStartAt: isoFrom(salesStart),
         salesEndAt: isoFrom(salesEnd),
       });
-      onClose();
+      if (saved === false) setBusy(false);
+      else onClose();
     } catch (cause) {
       setError(describeError(cause, "We couldn’t save this ticket type."));
       setBusy(false);
