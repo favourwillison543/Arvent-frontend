@@ -5,6 +5,7 @@ import Container from "@/components/ui/Container";
 import { SocialGlyph, socials } from "./socialLinks";
 
 const links = [
+  { label: "Plans", href: "/plans" },
   { label: "Waitlist", href: "/waitlist" },
   { label: "Privacy", href: "/privacy" },
   { label: "Terms", href: "/terms" },

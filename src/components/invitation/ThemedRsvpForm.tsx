@@ -2,7 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useId, useState } from "react";
-import type { SubmitRsvpInput } from "@/lib/types/guest";
+import type { AttendanceMode, SubmitRsvpInput } from "@/lib/types/guest";
 import { optionalEmailSchema } from "@/lib/validation/forms";
 import { validateGuestContact } from "@/lib/validation/guest";
 import { toRsvpReply } from "@/lib/utils/rsvp";
@@ -16,6 +16,8 @@ export function ThemedRsvpForm({
   initialEmail = "",
   initialAdditionalGuests = 0,
   maxAdditionalGuests = 0,
+  hybrid = false,
+  initialAttendance = "in_person",
   disabled = false,
   error,
   onSubmit,
@@ -26,6 +28,9 @@ export function ThemedRsvpForm({
   initialPhone?: string;
   initialAdditionalGuests?: number;
   maxAdditionalGuests?: number;
+  /** A hybrid event asks going guests whether they'll be there or online (§2.5). */
+  hybrid?: boolean;
+  initialAttendance?: AttendanceMode;
   disabled?: boolean;
   error?: string;
   onSubmit: (data: SubmitRsvpInput) => void | Promise<void>;
@@ -33,6 +38,8 @@ export function ThemedRsvpForm({
   const [name, setName] = useState(initialName);
   const [email, setEmail] = useState(initialEmail);
   const [extra, setExtra] = useState(initialAdditionalGuests);
+  const [attendance, setAttendance] = useState<AttendanceMode>(initialAttendance);
+  const attendanceLabelId = useId();
   const [agreed, setAgreed] = useState(true);
   const [localError, setLocalError] = useState("");
 
@@ -65,6 +72,7 @@ export function ThemedRsvpForm({
       phone: undefined,
       rsvpStatus: reply,
       additionalGuestCount: going ? extra : 0,
+      ...(hybrid && going ? { attendanceMode: attendance } : {}),
       consent: agreed,
     };
 
@@ -137,6 +145,24 @@ export function ThemedRsvpForm({
             Only used by the host for this event.
           </p>
         </div>
+
+        {hybrid && going && (
+          <div className="flex items-center justify-between gap-4 border-b border-[color:var(--line)] py-1.5">
+            <span id={attendanceLabelId} className="ev-rsvp-label m-0">
+              How you’ll attend
+            </span>
+            <Select
+              variant="bare"
+              aria-labelledby={attendanceLabelId}
+              wrapperClassName="w-32 shrink-0 text-right"
+              value={attendance}
+              onChange={(e) => setAttendance(e.target.value as AttendanceMode)}
+            >
+              <option value="in_person">In person</option>
+              <option value="online">Online</option>
+            </Select>
+          </div>
+        )}
 
         {maxAdditionalGuests > 0 && going && (
           <div className="flex items-center justify-between gap-4 border-b border-[color:var(--line)] py-1.5">

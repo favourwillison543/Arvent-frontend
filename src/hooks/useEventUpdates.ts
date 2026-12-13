@@ -20,7 +20,11 @@ export function useEventUpdates(eventId: string) {
   const refresh = () => client.invalidateQueries({ queryKey: eventUpdateKeys.forEvent(eventId) });
   const create = useMutation({
     mutationFn: (data: CreateEventUpdateInput) => createUpdate(eventId, data),
-    onSuccess: refresh,
+    onSuccess: () => {
+      // An important update is emailed, so the guest email queue changes too.
+      void client.invalidateQueries({ queryKey: ["event-emails", eventId] });
+      return refresh();
+    },
   });
   const edit = useMutation({
     mutationFn: ({ id, ...data }: { id: string } & UpdateEventUpdateInput) =>

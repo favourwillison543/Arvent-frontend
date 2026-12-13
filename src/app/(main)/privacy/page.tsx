@@ -9,12 +9,12 @@ export const metadata: Metadata = {
     "What Arvent collects, why it collects it, who can see it, and how to get it deleted.",
 };
 
-const updated = "1 November 2026";
+const updated = "11 December 2026";
 
 export default function PrivacyPage() {
   return (
     <PageShell
-      eyebrow="Privacy"
+  
       title="What we know,"
       accent="and why."
       intro="An invitation carries people's names, phone numbers and plans. Here's exactly what we hold and who can see it."
@@ -41,11 +41,25 @@ export default function PrivacyPage() {
             </li>
             <li>
               <span className="font-semibold text-foreground">Photos</span> — images
-              uploaded to an event&apos;s moments.
+              uploaded to an event&apos;s Memories gallery or added to a Moment.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Ticket purchases</span> —
+              the buyer&apos;s name and email, each ticket holder&apos;s name, what was
+              bought and the payment status. We never receive or store card details.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Payout details</span> —
+              for organizers who sell tickets: the bank, the account name and a masked
+              account number (for example ******6789). The full number is held
+              encrypted for up to 15 minutes while it&apos;s checked, then deleted. We
+              don&apos;t ask for a BVN, NIN or identity documents.
             </li>
             <li>
               <span className="font-semibold text-foreground">Technical</span> —
-              basic request logs (time, route, errors) so we can keep the site up.
+              basic request logs (time, route, errors) so we can keep the site up, and
+              the IP address and device of sign-ins and payout changes, to protect your
+              account.
             </li>
           </ul>
         </LegalSection>
@@ -75,10 +89,62 @@ export default function PrivacyPage() {
             anyone holding the link; a private one can&apos;t be found by browsing.
           </p>
           <p>
-            Our service providers — hosting, database, email delivery — process data
-            on our behalf and under contract. We don&apos;t hand it to anyone else
-            unless the law requires it.
+            Our service providers process data on our behalf and under contract. We
+            don&apos;t hand it to anyone else unless the law requires it.
           </p>
+        </LegalSection>
+
+        <LegalSection title="Payments and Paystack">
+          <p>
+            Paystack is our payment processor. It processes ticket payments, plan and
+            add-on purchases, refunds and organizer payouts.
+          </p>
+          <ul className="list-disc space-y-1.5 pl-5">
+            <li>
+              <span className="font-semibold text-foreground">When someone pays</span>{" "}
+              — we send Paystack the buyer&apos;s email, the amount, an order reference
+              and the event, so it can take the payment and tell us the result. Card or
+              bank details are entered on Paystack&apos;s own checkout; Arvent never
+              receives or stores them.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">When an organizer adds a payout account</span>{" "}
+              — we send Paystack the bank and account number to confirm the account
+              name, then use those details, with the organizer&apos;s name, email and
+              phone number, to create a Paystack subaccount once. Paystack settles the
+              organizer&apos;s share of ticket payments to it. We keep only the bank,
+              the account name, a masked number and the subaccount code Paystack
+              returns.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">What comes back</span>{" "}
+              — Paystack tells us whether a payment succeeded, how it was split and
+              its fees. We don&apos;t receive card numbers.
+            </li>
+          </ul>
+          <p>Paystack handles this data under its own privacy policy.</p>
+        </LegalSection>
+
+        <LegalSection title="Other providers we use">
+          <ul className="list-disc space-y-1.5 pl-5">
+            <li>
+              <span className="font-semibold text-foreground">Render</span> — hosting
+              for our service and its short-lived cache.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Email delivery</span> —
+              the recipient&apos;s address and the message (confirmations, sign-in
+              codes, reminders).
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Image storage</span> —
+              photos and posters you upload.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Database hosting</span>{" "}
+              — the records described above.
+            </li>
+          </ul>
         </LegalSection>
 
         <LegalSection title="Cookies and local storage">

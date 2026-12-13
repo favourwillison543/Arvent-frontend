@@ -26,9 +26,14 @@ import {
   useCreateDraftEvent,
   toCreateEventInput,
   resolveImageUrl,
+  INCLUDED_SEATS,
 } from "@/hooks/useCreateDraftEvent";
 import { useEvent } from "@/hooks/useEvent";
 import { describeError } from "@/lib/http/errorMessage";
+import { isEventLimitError, seePlansAction } from "@/components/subscription/planLimit";
+import { ApiError } from "@/lib/http/errors";
+import { checkoutSeats } from "@/components/usage/checkout";
+import { applyPending, savePending } from "@/components/tickets/pendingTypes";
 import { toast } from "sonner";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 
@@ -235,10 +240,20 @@ function CreateEventContent() {
 
     if (!draft.date) found.date = "Pick a date.";
 
-    if (!venue) found.venue = "Add a venue or a location.";
+    if (draft.format === "online") {
+      // No venue for an online event.
+    } else if (!venue) found.venue = "Add a venue or a location.";
     else if (venue.length > 200) found.venue = "Keep the venue under 200 characters.";
     else if (location.length > 500)
       found.venue = "That address is too long - keep it under 500 characters.";
+
+    if (draft.format !== "in_person") {
+      const link = draft.onlineJoinUrl.trim();
+      if (!draft.onlinePlatform) found.onlinePlatform = "Pick the platform guests join on.";
+      if (!link) found.onlineJoinUrl = "Add the joining link.";
+      else if (!/^https:\/\/\S+\.\S+/i.test(link))
+        found.onlineJoinUrl = "Use a full https:// link.";
+    }
 
     if (!description) found.description = "Add a short description for your guests.";
     else if (description.length > 5000)
@@ -253,6 +268,20 @@ function CreateEventContent() {
 
     setErrors(found);
 
+    // Paid events: tickets are set in the settings pane, so say what's missing there.
+    if (!editId && draft.paidTickets && !Object.keys(found).length) {
+      const tickets = draft.ticketTypes ?? [];
+      const total = tickets.reduce((n, t) => n + t.quantityTotal, 0);
+      if (!tickets.length) {
+        toast.error("Add at least one ticket type under “How do guests get in?”.");
+        return false;
+      }
+      if (capacity && total > Number(capacity)) {
+        toast.error(`Your tickets add up to ${total}, more than the ${capacity} spots. Raise the spots or lower the tickets.`);
+        return false;
+      }
+    }
+
     if (Object.keys(found).length) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return false;
@@ -263,8 +292,14 @@ function CreateEventContent() {
     draft.date,
     draft.venue,
     draft.address,
+    draft.format,
+    draft.onlinePlatform,
+    draft.onlineJoinUrl,
     draft.description,
     draft.capacity,
+    draft.paidTickets,
+    draft.ticketTypes,
+    editId,
   ]);
 
   const handlePreview = () => {
@@ -294,9 +329,38 @@ function CreateEventContent() {
       // documents no body at all.
       const created = await createAndPublish(draft);
 
+      const wantedSeats = Number(draft.capacity);
+
+      if (draft.paidTickets) {
+        // Ticket types go in once the event exists; any above the 30 included
+        // seats wait (on this device) until the extra seats are paid for.
+        savePending(created.id, draft.ticketTypes ?? []);
+        const { added, left } = await applyPending(created.id);
+        toast.success(
+          left
+            ? `Draft saved with ${added} ticket type${added === 1 ? "" : "s"}. The rest are added once your seats are paid for.`
+            : "Draft saved. Set up payouts, then publish.",
+        );
+        if (wantedSeats > INCLUDED_SEATS && (await checkoutSeats(created.id, wantedSeats))) {
+          clearDraft();
+          return;
+        }
+        setIsRedirecting(true);
+        router.push(`/events/${created.id}/tickets`);
+        clearDraft();
+        return;
+      }
+
       // The dashboard opens in a moment; the toast says what just happened, so
       // the redirect does not have to carry the whole message.
       toast.success(`${created.name || draft.title || "Your event"} is live.`);
+
+      // More than the included seats: the event is live with 30, and the
+      // organiser pays for the rest on Paystack (applied after payment).
+      if (wantedSeats > INCLUDED_SEATS && (await checkoutSeats(created.id, wantedSeats))) {
+        clearDraft();
+        return;
+      }
 
       // Show the loader first so the empty form never flashes
       setIsRedirecting(true);
@@ -307,6 +371,12 @@ function CreateEventContent() {
       setCreateError(
         describeError(cause, "We couldn't create this event. Please try again."),
       );
+      if (isEventLimitError(cause)) {
+        toast("You’ve used this period’s events", {
+          id: "event-limit",
+          action: seePlansAction((href) => router.push(href)),
+        });
+      }
     } finally {
       submitStarted.current = false;
     }
@@ -346,7 +416,21 @@ function CreateEventContent() {
 
     try {
       const imageUrl = await resolveImageUrl(draft.image);
-      await updateEvent(toCreateEventInput(draft, imageUrl));
+      const input = toCreateEventInput(draft, imageUrl);
+      try {
+        await updateEvent(input);
+      } catch (cause) {
+        // Seats beyond what the event has are bought, not set: save the rest,
+        // then send the organiser to pay for the extra seats.
+        if (!(cause instanceof ApiError) || cause.code !== "CAPACITY_PURCHASE_REQUIRED" || !input.capacity)
+          throw cause;
+        const { capacity, ...rest } = input;
+        await updateEvent(rest);
+        if (await checkoutSeats(editId, capacity)) {
+          clearDraft();
+          return;
+        }
+      }
 
       toast.success("Changes saved.");
 
@@ -474,7 +558,7 @@ function CreateEventContent() {
                 afterTitle={isWide ? undefined : <div className="lg:hidden">{poster}</div>}
                 beforeSubmit={
                   <div className="lg:hidden">
-                    <EventSettings draft={draft} update={update} />
+                    <EventSettings draft={draft} update={update} canChooseAdmission={!editId} />
                   </div>
                 }
               />
@@ -488,7 +572,7 @@ function CreateEventContent() {
               <div className="space-y-4 lg:sticky lg:top-10">
                 {isWide ? poster : null}
 
-                <EventSettings draft={draft} update={update} />
+                <EventSettings draft={draft} update={update} canChooseAdmission={!editId} />
               </div>
             </div>
           </div>

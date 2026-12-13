@@ -4,6 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
+import PayoutsSection from "@/components/account/PayoutsSection";
+import PlanSettingsSection from "@/components/subscription/PlanSettingsSection";
+import OperationsLink from "@/components/admin/OperationsLink";
 import { useAppearance } from "@/components/theme/AppearanceProvider";
 import Button from "@/components/ui/Button";
 import PageHeader from "@/components/ui/PageHeader";
@@ -83,6 +86,18 @@ export default function SettingsPage() {
               Account
             </a>
             <a
+              href="#plan"
+              className="shrink-0 rounded-field px-4 py-3 text-sm font-semibold text-muted-foreground transition hover:bg-surface hover:text-foreground"
+            >
+              Plan
+            </a>
+            <a
+              href="#payouts"
+              className="shrink-0 rounded-field px-4 py-3 text-sm font-semibold text-muted-foreground transition hover:bg-surface hover:text-foreground"
+            >
+              Payouts
+            </a>
+            <a
               href="#appearance"
               className="shrink-0 rounded-field px-4 py-3 text-sm font-semibold text-muted-foreground transition hover:bg-surface hover:text-foreground"
             >
@@ -157,6 +172,26 @@ export default function SettingsPage() {
                 </div>
               )}
             </section>
+
+            {user && <PlanSettingsSection />}
+            {user && <PayoutsSection />}
+
+            {user && (
+              <section className="rounded-panel border border-border bg-surface p-5 sm:p-7">
+                <SectionHeader
+                  align="start"
+                  title="Archived events"
+                  description="Events that have ended. Read-only: guest lists, check-ins and memories stay here."
+                  actions={
+                    <Button href="/archived" size="sm" variant="outline">
+                      View
+                    </Button>
+                  }
+                />
+              </section>
+            )}
+
+            {user && <OperationsLink />}
 
             <section
               id="appearance"

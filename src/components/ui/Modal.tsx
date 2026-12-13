@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronLeft, X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { CARD_TITLE } from "./type";
 
@@ -42,6 +43,28 @@ function useDismiss(onClose: () => void) {
 }
 
 /**
+ * Dialogs render outside the page flow: a parent with a blur, transform or
+ * overflow would otherwise trap a `fixed` dialog inside its own box (the create
+ * form's blurred cards did exactly that). They go to the nearest event theme
+ * root (`data-dialog-root` on ThemeShell), so themed dialogs keep the event's
+ * colours, or to <body> when there is none.
+ */
+function Portal({ children }: { children: ReactNode }) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [target, setTarget] = useState<Element | null>(null);
+  useEffect(() => {
+    const el = anchor.current;
+    queueMicrotask(() => setTarget(el?.closest("[data-dialog-root]") ?? document.body));
+  }, []);
+  return (
+    <>
+      <span ref={anchor} hidden />
+      {target && createPortal(children, target)}
+    </>
+  );
+}
+
+/**
  * The action panels — guests, invite, blast, more — all live in this drawer.
  *
  * They used to be four different shapes: the guest list pinned to the right
@@ -63,7 +86,7 @@ export function EdgeSheet({
   useDismiss(onClose);
 
   return (
-    <>
+    <Portal>
       <button
         type="button"
         aria-label="Close"
@@ -86,11 +109,11 @@ export function EdgeSheet({
             <X aria-hidden="true" size={22} strokeWidth={1.8} />
           </button>
           <div className="min-w-0 text-center">
-            <h2 className={`truncate ${CARD_TITLE}`}>
-              {title}
-            </h2>
+            <h2 className={`truncate ${CARD_TITLE}`}>{title}</h2>
             {subtitle && (
-              <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {subtitle}
+              </p>
             )}
           </div>
           <span aria-hidden="true" className="size-10 shrink-0" />
@@ -99,7 +122,7 @@ export function EdgeSheet({
           {children}
         </div>
       </section>
-    </>
+    </Portal>
   );
 }
 
@@ -121,37 +144,39 @@ export function Modal({
   useDismiss(onClose);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6">
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={onClose}
-        className={`absolute inset-0 cursor-default ${DIALOG_SCRIM}`}
-      />
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-background text-foreground shadow-2xl ring-1 ring-border sm:max-h-[85vh] sm:max-w-xl sm:rounded-sheet"
-      >
-        <header className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center gap-3 border-b border-border px-4 py-3">
-          <button
-            type="button"
-            onClick={onBack ?? onClose}
-            aria-label={onBack ? "Back" : "Close"}
-            className="grid size-10 place-items-center rounded-full hover:bg-muted"
-          >
-            {onBack ? (
-              <ChevronLeft aria-hidden="true" size={22} strokeWidth={1.8} />
-            ) : (
-              <X aria-hidden="true" size={22} strokeWidth={1.8} />
-            )}
-          </button>
-          <h2 className={`text-center ${CARD_TITLE}`}>{title}</h2>
-          <span aria-hidden="true" />
-        </header>
-        <div className="overflow-y-auto px-5 pb-6 pt-5">{children}</div>
-      </section>
-    </div>
+    <Portal>
+      <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6">
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={onClose}
+          className={`absolute inset-0 cursor-default ${DIALOG_SCRIM}`}
+        />
+        <section
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-background text-foreground shadow-2xl ring-1 ring-border sm:max-h-[85vh] sm:max-w-xl sm:rounded-sheet"
+        >
+          <header className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center gap-3 border-b border-border px-4 py-3">
+            <button
+              type="button"
+              onClick={onBack ?? onClose}
+              aria-label={onBack ? "Back" : "Close"}
+              className="grid size-10 place-items-center rounded-full hover:bg-muted"
+            >
+              {onBack ? (
+                <ChevronLeft aria-hidden="true" size={22} strokeWidth={1.8} />
+              ) : (
+                <X aria-hidden="true" size={22} strokeWidth={1.8} />
+              )}
+            </button>
+            <h2 className={`text-center ${CARD_TITLE}`}>{title}</h2>
+            <span aria-hidden="true" />
+          </header>
+          <div className="overflow-y-auto px-5 pb-6 pt-5">{children}</div>
+        </section>
+      </div>
+    </Portal>
   );
 }

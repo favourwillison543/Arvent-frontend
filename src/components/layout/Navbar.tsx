@@ -1,3 +1,4 @@
+
 "use client";
 
 import { ArrowRight } from "lucide-react";
@@ -12,29 +13,27 @@ import { Avatar } from "@/components/ui/Avatar";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthDialog } from "@/components/auth/AuthDialog";
 
-/*
- * The public links. `Moments` is a real page: the four kinds, the way into the
- * editor, and — for somebody signed in — every Moment they have made. It is not
- * a wall of other people's cards: the contract's `GET /moments` lists only the
- * caller's own Moments, so the page never pretends otherwise.
- */
 const links = [
   { href: "/home", label: "My events" },
   { href: "/moments", label: "Moments" },
   { href: "/#templates", label: "Templates" },
   { href: "/#how-it-works", label: "How it works" },
+  { href: "/plans", label: "Plans" },
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
-  const onMoments = pathname === "/moments" || pathname.startsWith("/moments/") || pathname.startsWith("/m/");
+  const onMoments =
+    pathname === "/moments" ||
+    pathname.startsWith("/moments/") ||
+    pathname.startsWith("/m/");
+
   const { user, isAuthenticated } = useAuth();
   const { openAuth } = useAuthDialog();
+
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // The create button goes straight to the editor. Whether somebody needs an
-  // account is decided by the create page (at save/publish), not by this bar.
   const createHref = onMoments ? "/moments/new" : "/create";
   const createLabel = onMoments ? "Create Moment" : "Create event";
 
@@ -47,7 +46,6 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Lock page scroll and allow Esc to close while the menu is open
   useEffect(() => {
     if (!menuOpen) return;
 
@@ -83,15 +81,6 @@ export default function Navbar() {
 
   return (
     <>
-      {/* The bar is pinned to `top-0`, so its distance from the top edge is its
-          own top padding and nothing else: `pt-3` (12px) in both states, so the
-          wordmark and the menu button sit 12px under the status bar whether the
-          bar is transparent over the hero or filled on scroll. It has been
-          `1.6rem`, then `1.25rem`, and both read as too much top space on a
-          phone — the bar is an overlay, so this is the whole gap, not padding
-          inside a frame. The bottom padding stays `pb-4` / `pb-3`, which is what
-          leaves the content sitting slightly above the border; the bar measures
-          ~68px over the hero and ~64px once filled. */}
       <header
         className={`fixed inset-x-0 top-0 z-50 font-sans transition-all duration-300 ${
           scrolled
@@ -102,7 +91,7 @@ export default function Navbar() {
         <Container className="flex items-center justify-between">
           {/* Logo */}
           <Link
-            href="/"
+            href={isAuthenticated ? "/home" : "/"}
             className="flex w-fit items-center"
             aria-label="Arvent home"
           >
@@ -130,9 +119,7 @@ export default function Navbar() {
             ))}
           </nav>
 
-          {/* Desktop actions.
-              Signed out: log in, plus a Create button that goes to the editor.
-              Signed in: Home, Create, and the avatar. */}
+          {/* Desktop actions */}
           <div className="hidden items-center gap-2 lg:flex">
             {isAuthenticated && user ? (
               <>
@@ -142,10 +129,6 @@ export default function Navbar() {
                 >
                   Home
                 </Link>
-
-                <Button size="sm" href={createHref}>
-                  {createLabel}
-                </Button>
 
                 <Link
                   href="/settings"
@@ -157,7 +140,11 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <Button variant="ghost" size="sm" onClick={() => openAuth({ mode: "login" })}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => openAuth({ mode: "login", returnTo: "/home" })}
+                >
                   Log in
                 </Button>
 
@@ -177,7 +164,6 @@ export default function Navbar() {
             aria-controls="mobile-menu"
             className="group flex h-10 w-10 items-center justify-center rounded-full border-2 border-foreground bg-foreground text-background transition-transform duration-300 hover:-translate-y-0.5 active:scale-95 lg:hidden"
           >
-            {/* Two bars of different length that swap on hover */}
             <span aria-hidden className="relative block h-3 w-5">
               <span className="absolute right-0 top-0 h-[2px] w-5 rounded-full bg-current transition-all duration-300 group-hover:w-3" />
               <span className="absolute bottom-0 right-0 h-[2px] w-3 rounded-full bg-current transition-all duration-300 group-hover:w-5" />
@@ -186,17 +172,16 @@ export default function Navbar() {
         </Container>
       </header>
 
-      {/*
-        Slide-out menu. It lives outside <header> on purpose: the header's
-        backdrop-blur would otherwise trap "fixed" children inside it.
-      */}
+      {/* Mobile slide-out menu */}
       <div className="md:hidden">
-        {/* Dim backdrop */}
+        {/* Backdrop */}
         <div
           aria-hidden
           onClick={() => setMenuOpen(false)}
           className={`fixed inset-0 z-[55] bg-black/30 transition-opacity duration-300 ${
-            menuOpen ? "opacity-100" : "pointer-events-none opacity-0"
+            menuOpen
+              ? "opacity-100"
+              : "pointer-events-none opacity-0"
           }`}
         />
 
@@ -208,13 +193,15 @@ export default function Navbar() {
           aria-label="Menu"
           aria-hidden={!menuOpen}
           className={`fixed inset-y-0 right-0 z-[60] flex w-[86%] max-w-sm flex-col bg-background font-sans transition-[transform,visibility] duration-300 ease-out ${
-            menuOpen ? "visible translate-x-0" : "invisible translate-x-full"
+            menuOpen
+              ? "visible translate-x-0"
+              : "invisible translate-x-full"
           }`}
         >
           {/* Top bar */}
           <div className="flex items-center justify-between px-5 py-5">
             <Link
-              href="/"
+              href={isAuthenticated ? "/home" : "/"}
               onClick={() => setMenuOpen(false)}
               aria-label="Arvent home"
             >
@@ -254,7 +241,9 @@ export default function Navbar() {
                     : "translate-x-6 opacity-0"
                 }`}
                 style={{
-                  transitionDelay: menuOpen ? `${120 + i * 70}ms` : "0ms",
+                  transitionDelay: menuOpen
+                    ? `${120 + i * 70}ms`
+                    : "0ms",
                 }}
               >
                 {link.label}
@@ -265,19 +254,17 @@ export default function Navbar() {
             ))}
           </nav>
 
-          {/* Actions */}
+          {/* Mobile actions */}
           <div
             className={`flex flex-col gap-3 px-5 pb-8 pt-6 transition-all duration-500 motion-reduce:transition-none [&>a]:w-full [&>a]:justify-center ${
-              menuOpen ? "translate-x-0 opacity-100" : "translate-x-6 opacity-0"
+              menuOpen
+                ? "translate-x-0 opacity-100"
+                : "translate-x-6 opacity-0"
             }`}
             style={{ transitionDelay: menuOpen ? "360ms" : "0ms" }}
           >
             {isAuthenticated && user ? (
               <>
-                <Button href={createHref} onClick={() => setMenuOpen(false)}>
-                  {createLabel}
-                </Button>
-
                 <Button
                   href="/home"
                   variant="ghost"
@@ -298,7 +285,10 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <Button href={createHref} onClick={() => setMenuOpen(false)}>
+                <Button
+                  href={createHref}
+                  onClick={() => setMenuOpen(false)}
+                >
                   {createLabel}
                 </Button>
 
@@ -307,7 +297,7 @@ export default function Navbar() {
                   variant="ghost"
                   onClick={() => {
                     setMenuOpen(false);
-                    openAuth({ mode: "login" });
+                    openAuth({ mode: "login", returnTo: "/home" });
                   }}
                 >
                   Log in

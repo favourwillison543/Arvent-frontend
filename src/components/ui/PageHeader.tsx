@@ -45,7 +45,7 @@ export default function PageHeader({
         EVENT_TOP,
         "flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pb-6",
         sticky &&
-          "sticky top-0 z-sticky border-b border-border bg-background/85 py-4 backdrop-blur-xl",
+          "sticky top-[var(--app-header-h,0px)] z-sticky border-b border-border bg-background/85 py-4 backdrop-blur-xl",
         className,
       ]
         .filter(Boolean)

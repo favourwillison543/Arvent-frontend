@@ -1,6 +1,6 @@
 "use client";
 
-import { Cog, Globe, Sparkles } from "lucide-react";
+import { Cog, Globe, Sparkles, Ticket } from "lucide-react";
 
 import { useState } from "react";
 
@@ -9,6 +9,7 @@ import Select from "@/components/ui/Select";
 import { RsvpIcon, rsvpEmojis, rsvpIcons, rsvpStyles } from "./rsvpSymbols";
 import RsvpCircles from "./RsvpCircles";
 import type { EventDraft, Update } from "./draft";
+import DraftTicketTypes from "@/components/tickets/DraftTicketTypes";
 
 const options = [
   { value: "public", label: "Public", hint: "Shows up in Browse events" },
@@ -31,9 +32,12 @@ const CARD =
 export default function EventSettings({
   draft,
   update,
+  canChooseAdmission = false,
 }: {
   draft: EventDraft;
   update: Update;
+  /** Only a new event picks free RSVP or paid tickets; it is fixed once guests arrive. */
+  canChooseAdmission?: boolean;
 }) {
   const [slot, setSlot] = useState<SlotKey>("rsvpGoing");
   const custom = draft.rsvpStyleId === "custom";
@@ -91,6 +95,41 @@ export default function EventSettings({
           {options.find((o) => o.value === draft.visibility)?.hint}
         </p>
       </div>
+
+      {canChooseAdmission && (
+        <div className={`${CARD} px-4 py-3`}>
+          <div className="flex items-center gap-3">
+            <Ticket
+              aria-hidden="true"
+              className="size-5 shrink-0 text-muted-foreground"
+              strokeWidth={1.8}
+            />
+            <p id="admission-label" className="min-w-0 flex-1 text-base font-semibold">
+              How do guests get in?
+            </p>
+            <Select
+              aria-labelledby="admission-label"
+              wrapperClassName="w-auto shrink-0"
+              value={draft.paidTickets ? "paid" : "free"}
+              onChange={(event) => update("paidTickets", event.target.value === "paid")}
+            >
+              <option value="free">Free RSVP</option>
+              <option value="paid">Paid tickets</option>
+            </Select>
+          </div>
+          <p className="mt-1 pl-8 text-2xs leading-snug text-muted-foreground">
+            {draft.paidTickets
+              ? "Add your ticket types here. The event is saved as a draft until a payout account is set, then you publish. You receive 96% of each order’s ticket subtotal. Arvent’s share is 4%, and payment processing is paid from Arvent’s share, not yours."
+              : "Guests RSVP for free, as usual."}
+          </p>
+          {draft.paidTickets && (
+            <DraftTicketTypes
+              types={draft.ticketTypes ?? []}
+              onChange={(types) => update("ticketTypes", types)}
+            />
+          )}
+        </div>
+      )}
 
       <div className={`${CARD} p-4`}>
         <div className="flex flex-wrap items-center justify-between gap-3">

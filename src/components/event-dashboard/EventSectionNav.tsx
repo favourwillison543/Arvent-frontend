@@ -11,18 +11,21 @@ type Section =
   | "reconfirm"
   | "updates"
   | "memories"
-  | "notifications";
+  | "notifications"
+  | "tickets";
 
 export default function EventSectionNav({ active }: { active: Section }) {
   const { event, id } = useDashboard();
   const stats = computeStats(event.guests, event.draft.capacity);
+  const paid = event.admissionMethod === "paid_tickets";
   const tabs = [
     { id: "overview", label: "Overview", href: `/events/${id}` },
+    ...(paid ? [{ id: "tickets", label: "Tickets", href: `/events/${id}/tickets` } as const] : []),
     { id: "guests", label: "Guests", href: `/events/${id}/guests`, count: stats.invited },
     { id: "reconfirm", label: "Reconfirm", href: `/events/${id}/reconfirm`, count: stats.awaiting },
     { id: "memories", label: "Memories", href: `/events/${id}/memories` },
     { id: "notifications", label: "Notifications", href: `/events/${id}/notifications` },
-  ] as const;
+  ];
 
   // Every pill here is the shared `Chip` — these used to be `ev-chip` with
   // `!px-4 !py-2 !text-sm` important overrides, which is how the section nav and

@@ -11,6 +11,7 @@ import { SkeletonRows } from "@/components/ui/Skeleton";
 import { useEvent } from "@/hooks/useEvent";
 import { useEventMemories } from "@/hooks/useMemories";
 import { MemoryGallery } from "./MemoryGallery";
+import { BuyPhotosDialog, useEventUsage } from "@/components/usage/UsageCard";
 
 /**
  * Copy that still works when the async clipboard is unavailable - plain http on
@@ -48,6 +49,8 @@ export default function OrganizerMemoriesPage() {
   const { id } = useParams<{ id: string }>();
   const { event, isLoading: eventLoading } = useEvent(String(id));
   const { gallery, isLoading, updateSettings, deleteMemory } = useEventMemories(String(id));
+  const { data: usageData } = useEventUsage(String(id));
+  const [buying, setBuying] = useState(false);
   const [share, setShare] = useState<{ state: "idle" | "copied" | "manual"; url: string }>({
     state: "idle",
     url: "",
@@ -83,8 +86,32 @@ export default function OrganizerMemoriesPage() {
     window.setTimeout(() => setShare({ state: "idle", url: "" }), 2500);
   };
 
+  const full = gallery.photoLimit > 0 && gallery.total >= gallery.photoLimit;
+  const canBuy = !!usageData?.paymentsAvailable && !event.archivedAt;
+  const packs = usageData?.memories.packs ?? [];
+  const packLine = packs.length
+    ? `Add ${packs.map((p) => `${p.photos} photos for ₦${(p.priceKobo / 100).toLocaleString("en-NG")}`).join(" or ")}.`
+    : "Add a photo pack to keep going.";
+
   return (
     <>
+      {full && (
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-panel border border-border bg-surface px-4 py-3.5">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">All {gallery.photoLimit} photo slots are used</p>
+            <p className="text-xs text-muted-foreground">
+              {canBuy
+                ? `Guests can’t add more photos. ${packLine}`
+                : "Guests can’t add more photos to this gallery."}
+            </p>
+          </div>
+          {canBuy && (
+            <Button size="sm" onClick={() => setBuying(true)}>
+              Add photos
+            </Button>
+          )}
+        </div>
+      )}
       <MemoryGallery
         eventName={event.name}
         photos={gallery.photos.map((photo) => ({
@@ -101,6 +128,7 @@ export default function OrganizerMemoriesPage() {
         storageLimitBytes={gallery.storageLimitBytes}
         storageUsedBytes={gallery.storageUsedBytes}
         photoLimit={gallery.photoLimit}
+        photoCount={gallery.total}
         photosPerGuest={gallery.photosPerGuest}
         toolbar={
           <>
@@ -125,6 +153,15 @@ export default function OrganizerMemoriesPage() {
               )}
               {share.state === "copied" ? "Link copied" : "Copy memories link"}
             </Button>
+            {!event.archivedAt && (
+              <Button
+                onClick={() => setBuying(true)}
+                disabled={!usageData?.paymentsAvailable}
+                className="shrink-0"
+              >
+                Add photos
+              </Button>
+            )}
           </>
         }
         onDelete={(photoId) => {
@@ -134,6 +171,10 @@ export default function OrganizerMemoriesPage() {
           void updateSettings(settings);
         }}
       />
+
+      {buying && usageData && (
+        <BuyPhotosDialog eventId={event.id} usage={usageData} onClose={() => setBuying(false)} />
+      )}
 
       {share.state === "manual" && (
         <div className={`${DASH_WRAP} pb-16`}>

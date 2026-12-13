@@ -167,11 +167,18 @@ export function RsvpActions({
  * `lg:hidden` lives on the wrapper, not in the component: above the breakpoint
  * the RSVP card is drawn inline in the page, so there is nothing to float.
  */
-export function RsvpBar({ children }: { children: ReactNode }) {
+export function RsvpBar({
+  children,
+  stacked = false,
+}: {
+  children: ReactNode;
+  /** Sentences instead of the two answers (a full event): a narrow card, not a pill. */
+  stacked?: boolean;
+}) {
   return (
     <div className="ev-invert-scope lg:hidden">
       <FloatingBar
-        shape="bar"
+        shape={stacked ? "panel" : "bar"}
         tone="solid"
         label="Your RSVP"
         className="ev-invert ev-plate"

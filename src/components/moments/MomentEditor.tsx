@@ -1,75 +1,58 @@
 "use client";
 
-import { ArrowLeft, Check, Eye, LayoutTemplate, Sparkles, Type } from "lucide-react";
+import { ArrowLeft, Check, Eye, FilePen, LayoutTemplate, Sparkles, Type } from "lucide-react";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import ThemeShell from "@/components/create-event/ThemeShell";
-import DesignerArtwork from "@/components/create-event/DesignerArtwork";
 import { defaultDraft } from "@/components/create-event/draft";
-import { effects } from "@/components/create-event/effects";
 import { fonts, themeStyle, themes } from "@/components/create-event/themes";
 import { Avatar } from "@/components/ui/Avatar";
 import FieldRow from "@/components/ui/FieldRow";
 import Input from "@/components/ui/Input";
-import Select from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
-import { ChipButton, OptionCard, RailButton, SwatchButton } from "./MomentControls";
+import { ChipButton, RailButton } from "./MomentControls";
 import { ActionRail } from "@/components/ui/ActionRail";
 import Button from "@/components/ui/Button";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
+import NoticeScreen from "@/components/ui/NoticeScreen";
 
-import {
-  blankMoment,
-  kinds,
-  type Moment,
-  type MomentKind,
-  type MomentStyle,
-} from "./data";
+import { blankMoment, kinds, type Moment, type MomentKind } from "./data";
+import EventLinkField from "./EventLinkField";
 import MomentCard from "./MomentCard";
+import MomentToolPanel, { type ToolPanel } from "./MomentToolPanel";
 import MomentView from "./MomentView";
-import { useEvents } from "@/hooks/useEvents";
+import { useMomentDraft } from "./useMomentDraft";
 import { useAuth } from "@/hooks/useAuth";
-import { useCreateMoment } from "@/hooks/useMoments";
+import { useLinkableEvents, useMyMoment, useSaveMoment } from "@/hooks/useMomentManage";
 import { describeError } from "@/lib/http/errorMessage";
 import { momentFormSchema, type MomentFormValues } from "@/lib/validation/moment";
 
 type Draft = MomentFormValues;
-type Panel = "theme" | "font" | "effect" | "card" | null;
 
 const kindIds = Object.keys(kinds) as MomentKind[];
-const MOMENT_DRAFT_KEY = "arvent:moment-create-draft";
-
-const cardStyles: { id: MomentStyle; name: string; hint: string }[] = [
-  { id: "editorial", name: "Envelope", hint: "A card tucked in an envelope" },
-  { id: "photo", name: "Big photo", hint: "Larger, standing straight" },
-  { id: "minimal", name: "Flat", hint: "Just the card" },
-];
 
 const scrollRow =
   "flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
-/** True only after the browser has taken over, so storage reads stay off the server. */
-const subscribeToNothing = () => () => {};
-function useIsHydrated() {
-  return useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  );
-}
+const toDraft = ({ kind, style, title, date, place, message, from, photo, themeId, fontId, effectId, eventId }: Moment): Draft => ({
+  kind, style, title, themeId, fontId, effectId,
+  date: date ?? "", place: place ?? "", message: message ?? "", from: from ?? "", photo: photo ?? "", eventId: eventId ?? "",
+});
 
 /*
   There is no form here: you type straight onto the page, and the page
   itself (theme, font, effect) changes as you pick from the side rail.
+  With `momentId` it edits one of my Moments; without, it makes a new one.
 */
-export default function MomentEditor() {
+export default function MomentEditor({ momentId }: { momentId?: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const start = params.get("kind");
+  const editing = !!momentId;
 
   const initialKind = start && start in kinds ? (start as MomentKind) : "save-the-date";
   const { control, register, reset, setValue, handleSubmit, setError, clearErrors, formState: { errors } } = useForm<Draft>({
@@ -78,38 +61,22 @@ export default function MomentEditor() {
   });
   const m = useWatch({ control }) as Draft;
   const error = errors.root?.server?.message;
-  const [panel, setPanel] = useState<Panel>(null);
-  const isHydrated = useIsHydrated();
+  const [panel, setPanel] = useState<ToolPanel | null>(null);
   const [isPreviewing, setIsPreviewing] = useState(false);
-  const { events } = useEvents();
   const { isAuthenticated } = useAuth();
-  const { createMoment, isCreating } = useCreateMoment();
+  const { save, isSaving } = useSaveMoment();
+  const existing = useMyMoment(momentId);
+  const { isHydrated, clear: clearDraft } = useMomentDraft(m, reset, !editing);
+  const meta = kinds[m.kind];
+  const { events: linkable } = useLinkableEvents(m.kind, !!meta.link);
 
+  // Editing: fill the form once, from the saved Moment.
+  const loaded = useRef(false);
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem(MOMENT_DRAFT_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<Draft>;
-        if (parsed.kind && parsed.kind in kinds) {
-          reset({ ...blankMoment(parsed.kind), ...parsed } as Draft);
-        }
-      }
-    } catch {}
-
-    // The restored draft lands in the form; the persist effect below only
-    // starts writing once hydration has flipped `isHydrated` to true.
-  }, [reset]);
-
-  useEffect(() => {
-    if (!isHydrated) return;
-    try {
-      sessionStorage.setItem(MOMENT_DRAFT_KEY, JSON.stringify(m));
-    } catch {
-      try {
-        sessionStorage.setItem(MOMENT_DRAFT_KEY, JSON.stringify({ ...m, photo: "" }));
-      } catch {}
-    }
-  }, [isHydrated, m]);
+    if (!existing.moment || loaded.current) return;
+    loaded.current = true;
+    reset(toDraft(existing.moment));
+  }, [existing.moment, reset]);
 
   useEffect(() => {
     if (!panel) return;
@@ -123,11 +90,12 @@ export default function MomentEditor() {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setValue(key, value as never, { shouldDirty: true, shouldTouch: true });
 
-  const meta = kinds[m.kind];
   const font = fonts.find((f) => f.id === m.fontId) ?? fonts[0];
   const theme = themes.find((t) => t.id === m.themeId) ?? themes[0];
   const card: Moment = { ...m, id: "preview", createdAt: "" };
-  const event = events.find((item) => item.id === m.eventId);
+  const event = linkable.find((item) => item.id === m.eventId);
+  const status = existing.moment?.status;
+  const isPublished = status === "published";
 
   const onPhoto = (file?: File) => {
     if (!file) return;
@@ -138,32 +106,48 @@ export default function MomentEditor() {
     reader.readAsDataURL(file);
   };
 
-  const done = handleSubmit(async (values) => {
-    clearErrors("root.server");
-    try {
-      // `values` is exactly `CreateMomentInput`: the schema carries no field the
-      // DTO does not declare, and `useCreateMoment` uploads the photo first.
-      const moment = await createMoment(values);
+  /** Signed-in organisers can keep a Moment as a private draft; a published one is open to anyone with the link. */
+  const submit = (target: "draft" | "published") =>
+    handleSubmit(async (values) => {
+      clearErrors("root.server");
       try {
-        sessionStorage.removeItem(MOMENT_DRAFT_KEY);
-      } catch {}
-      router.push(`/m/${moment.id}`);
-    } catch (cause) {
-      setError("root.server", {
-        message: describeError(
-          cause,
-          "We couldn’t save this Moment. Please try again.",
-        ),
-      });
-    }
-  }, () => {
+        const moment = await save({ values, status: target, id: momentId });
+        if (!editing) clearDraft();
+        router.push(moment.status === "published" ? `/m/${moment.id}` : "/moments/mine");
+      } catch (cause) {
+        setError("root.server", { message: describeError(cause, "We couldn’t save this Moment. Please try again.") });
+      }
+    }, () => {
       setIsPreviewing(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
-  });
+    })();
 
-  const toggle = (p: Exclude<Panel, null>) => setPanel((cur) => (cur === p ? null : p));
+  const publish = () => void submit("published");
+  const saveDraft = () => void submit("draft");
+  const canDraft = isAuthenticated && !isPublished;
+  const publishLabel = isSaving ? "Saving…" : isPublished ? "Save changes" : "Publish";
 
-  if (!isHydrated) return <LoadingScreen />;
+  const toggle = (p: ToolPanel) => setPanel((cur) => (cur === p ? null : p));
+
+  if (!isHydrated || (editing && existing.loading)) return <LoadingScreen />;
+  if (editing && (existing.error || !existing.moment)) {
+    return (
+      <NoticeScreen
+        title="We couldn’t open this Moment"
+        description="It may have been deleted, or it belongs to another account."
+        actions={<Button href="/moments/mine">{"Back to your Moments"}</Button>}
+      />
+    );
+  }
+  if (status === "archived") {
+    return (
+      <NoticeScreen
+        title="This Moment is archived"
+        description="Restore it from your Moments to edit it again."
+        actions={<Button href="/moments/mine?view=archived">{"Go to archived Moments"}</Button>}
+      />
+    );
+  }
 
   if (isPreviewing) {
     return (
@@ -176,8 +160,13 @@ export default function MomentEditor() {
           <Button type="button" variant="outline" onClick={() => setIsPreviewing(false)}>
             Back to editing
           </Button>
-          <Button type="button" onClick={done} disabled={isCreating}>
-            {isCreating ? "Creating…" : "Create Moment"}
+          {canDraft && (
+            <Button type="button" variant="outline" onClick={saveDraft} disabled={isSaving}>
+              Save draft
+            </Button>
+          )}
+          <Button type="button" onClick={publish} disabled={isSaving}>
+            {publishLabel}
           </Button>
         </div>
       </MomentView>
@@ -190,13 +179,16 @@ export default function MomentEditor() {
         <div className="mx-auto flex max-w-md flex-col gap-5">
           <div className="flex items-center justify-between">
             <Link
-              href="/moments"
+              href={isAuthenticated ? "/moments/mine" : "/moments"}
               className="ev-muted inline-flex items-center gap-1.5 text-xs font-semibold transition-colors hover:text-[color:var(--ink)]"
             >
               <ArrowLeft className="size-3.5" aria-hidden />
               Moments
             </Link>
-            <span className="ev-faint text-xs">{meta.label}</span>
+            <span className="ev-faint text-xs">
+              {meta.label}
+              {status === "draft" ? " · Draft" : isPublished ? " · Published" : ""}
+            </span>
           </div>
 
           <div className={scrollRow} role="group" aria-label="Type of Moment">
@@ -247,7 +239,7 @@ export default function MomentEditor() {
             {!isAuthenticated && m.photo && (
               <p className="mt-2 text-center text-2xs leading-snug text-destructive-ink">
                 An image is saved through your account. Sign in before pressing
-                Done - or remove it to post the card without one.
+                Publish - or remove it to post the card without one.
               </p>
             )}
           </div>
@@ -303,120 +295,27 @@ export default function MomentEditor() {
               anyone holding its link. Saying so is better than a switch that
               cannot be saved. */}
           <p className="ev-faint text-center text-2xs leading-relaxed">
-            Anyone with the link can open this card.
+            {canDraft
+              ? "A draft stays private. Once published, anyone with the link can open this card."
+              : "Anyone with the link can open this card."}
           </p>
 
-          {meta.link && (
-            <FieldRow icon="calendar">
-              <Select
-                variant="bare"
-                aria-label="Linked event"
-                value={m.eventId ?? ""}
-                onChange={(event) => set("eventId", event.target.value)}
-              >
-                <option value="">
-                  {meta.link === "invitation"
-                    ? "Link your event invitation (optional)"
-                    : "Link an event to show how many came"}
-                </option>
-                {events.map((ev) => (
-                  <option key={ev.id} value={ev.id}>
-                    {ev.name}
-                  </option>
-                ))}
-              </Select>
-            </FieldRow>
-          )}
+          <EventLinkField
+            kind={m.kind}
+            value={m.eventId}
+            current={existing.moment?.event}
+            onChange={(id) => set("eventId", id)}
+          />
         </div>
       </main>
 
-      {/* Tool panels */}
-      {panel && <div className="fixed  inset-0 z-30" aria-hidden onClick={() => setPanel(null)} />}
-
       {panel && (
-        <div
-          role="dialog"
-          aria-label={panel}
-          className="ev-panel fixed inset-x-3 bottom-24 z-40 max-h-[60vh] overflow-y-auto p-5 lg:inset-x-auto lg:bottom-auto lg:right-28 lg:top-24 lg:max-h-[75vh] lg:w-88"
-        >
-          {panel === "theme" && (
-            <>
-              <h3 className="font-display text-lg font-bold">Theme</h3>
-              <div className="mt-4 grid grid-cols-5 gap-3">
-                {themes.map((t) => (
-                  <SwatchButton
-                    key={t.id}
-                    label={t.name}
-                    on={m.themeId === t.id}
-                    onClick={() => set("themeId", t.id)}
-                    style={{ ...themeStyle(t), borderColor: "var(--line)" }}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-
-          {panel === "font" && (
-            <>
-              <h3 className="font-display text-lg font-bold">Font</h3>
-              <div className="mt-4 grid gap-2">
-                {fonts.map((f) => (
-                  <OptionCard
-                    key={f.id}
-                    on={m.fontId === f.id}
-                    onClick={() => set("fontId", f.id)}
-                    className={`text-xl ${f.className}`}
-                  >
-                    {f.name}
-                  </OptionCard>
-                ))}
-              </div>
-            </>
-          )}
-
-          {panel === "effect" && (
-            <>
-              <h3 className="font-display text-lg font-bold">Effect</h3>
-              <div className="mt-4 grid grid-cols-3 gap-3">
-                {effects.map((e) => (
-                  <OptionCard
-                    key={e.id}
-                    on={m.effectId === e.id}
-                    onClick={() => set("effectId", e.id)}
-                    className="ev-sel flex flex-col items-center justify-center gap-2 py-4 text-center text-xs font-semibold"
-                  >
-                    {e.motion ? (
-                      <span className="block size-7">
-                        <DesignerArtwork name={e.icon} className="size-full" />
-                      </span>
-                    ) : (
-                      <span className="block h-7" />
-                    )}
-                    {e.name}
-                  </OptionCard>
-                ))}
-              </div>
-            </>
-          )}
-
-          {panel === "card" && (
-            <>
-              <h3 className="font-display text-lg font-bold">Card</h3>
-              <div className="mt-4 grid gap-2">
-                {cardStyles.map((s) => (
-                  <OptionCard
-                    key={s.id}
-                    on={m.style === s.id}
-                    onClick={() => set("style", s.id)}
-                  >
-                    <p className="text-sm font-semibold">{s.name}</p>
-                    <p className="ev-muted text-xs">{s.hint}</p>
-                  </OptionCard>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
+        <MomentToolPanel
+          panel={panel}
+          look={{ themeId: m.themeId, fontId: m.fontId, effectId: m.effectId, style: m.style }}
+          onPick={(key, value) => set(key, value as Draft[typeof key])}
+          onClose={() => setPanel(null)}
+        />
       )}
 
       {/* Side rail on desktop, bottom bar on phones */}
@@ -428,20 +327,17 @@ export default function MomentEditor() {
           icon={<span className="size-[1.4rem] rounded-full border" style={{ ...themeStyle(theme), borderColor: "var(--line)" }} />}
         />
 
-        <RailButton
-          label="Font"
-          on={panel === "font"}
-          onClick={() => toggle("font")}
-          icon={<Type className="size-4" aria-hidden />}
-        />
-
+        <RailButton label="Font" on={panel === "font"} onClick={() => toggle("font")} icon={<Type className="size-4" aria-hidden />} />
         <RailButton label="Effect" on={panel === "effect"} onClick={() => toggle("effect")} icon={<Sparkles className="size-4" aria-hidden />} />
-
         <RailButton label="Card" on={panel === "card"} onClick={() => toggle("card")} icon={<LayoutTemplate className="size-4" aria-hidden />} />
 
         <RailButton label="Preview" onClick={() => setIsPreviewing(true)} icon={<Eye className="size-4" aria-hidden />} />
 
-        <RailButton label="Done" onClick={() => void done()} disabled={isCreating} icon={<span className="grid size-[1.4rem] place-items-center rounded-full bg-foreground text-background"><Check className="size-3.5" strokeWidth={3} aria-hidden /></span>} />
+        {canDraft && (
+          <RailButton label="Save draft" onClick={saveDraft} disabled={isSaving} icon={<FilePen className="size-4" aria-hidden />} />
+        )}
+
+        <RailButton label={isPublished ? "Save" : "Publish"} onClick={publish} disabled={isSaving} icon={<span className="grid size-[1.4rem] place-items-center rounded-full bg-foreground text-background"><Check className="size-3.5" strokeWidth={3} aria-hidden /></span>} />
       </ActionRail>
     </ThemeShell>
   );

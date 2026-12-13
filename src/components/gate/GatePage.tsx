@@ -9,6 +9,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useGateList } from "@/hooks/useGateList";
 import { openGateSession } from "@/lib/api/gate";
 import { describeError } from "@/lib/http/errorMessage";
+import { doorErrorMessage } from "./doorError";
 import type { GateGuest, GateSession } from "@/lib/types/gate";
 import { isAdmission } from "./GateGuestCard";
 import { DASH_WRAP } from "@/components/event-dashboard/gutters";
@@ -17,6 +18,9 @@ import Button from "@/components/ui/Button";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import NoticeScreen from "@/components/ui/NoticeScreen";
 import FloatingBar from "@/components/ui/FloatingBar";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import ThemeShell from "@/components/create-event/ThemeShell";
+import { passDraft } from "@/components/guest-pass/passDraft";
 
 type GateView = "waiting" | "inside" | "all";
 
@@ -121,6 +125,10 @@ export function GatePage() {
 
   const summary = (gateState as typeof gateState & { summary?: GateSummary })
     .summary;
+
+  // The door list wears the event's theme (or the organizer's pass look).
+  const design = event ?? session?.event;
+  const draft = useMemo(() => passDraft(design ?? {}), [design]);
 
   const retry = () => {
     void (async () => {
@@ -250,14 +258,12 @@ export function GatePage() {
       data: { seats, ...(isAdmission(guest) ? { admit: true } : {}) },
     }).then(
       () => setLastIn({ id: guest.id, name: guest.name }),
-      (cause: unknown) =>
-        toast.error(
-          describeError(cause, "That check-in didn’t go through. Try again."),
-        ),
+      (cause: unknown) => toast.error(doorErrorMessage(cause)),
     );
   };
 
   return (
+    <ThemeShell draft={draft}>
     <main className="min-h-dvh pb-[calc(var(--app-bottom-nav-h,0px)+env(safe-area-inset-bottom)+3rem)] text-foreground">
       <section className={`${DASH_WRAP} pt-7 pb-6`}>
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
@@ -340,7 +346,7 @@ export function GatePage() {
                 setSearch(e.target.value);
                 setLimit(PAGE);
               }}
-              placeholder="Search guest"
+              placeholder="Name, reference, or name + last 4"
               className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
             {search && (
@@ -461,65 +467,15 @@ export function GatePage() {
       </section>
 
       {revokeModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="revoke-gate-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-          onClick={() => !isRevoking && setRevokeModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm border border-border bg-background p-5 text-foreground"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs text-muted-foreground">Door list</p>
-                <h2
-                  id="revoke-gate-title"
-                  className="mt-0.5 font-display text-lg font-bold tracking-tight"
-                >
-                  End gate session?
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                aria-label="Close modal"
-                disabled={isRevoking}
-                onClick={() => setRevokeModalOpen(false)}
-                className="text-muted-foreground transition hover:text-foreground disabled:opacity-50"
-              >
-                <X className="size-4" aria-hidden />
-              </button>
-            </div>
-
-            <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-              This closes the active gate session on this device. You can reopen
-              the door list again using a valid gate link.
-            </p>
-
-            <div className="mt-5 flex items-center justify-end gap-3 border-t border-border pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isRevoking}
-                onClick={() => setRevokeModalOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={isRevoking}
-                onClick={handleConfirmRevoke}
-              >
-                {isRevoking ? "Closing..." : "Confirm"}
-              </Button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          title="End gate session?"
+          description="This closes the active gate session on this device. You can reopen the door list again using a valid gate link."
+          confirmLabel="End session"
+          tone="default"
+          busy={isRevoking}
+          onConfirm={handleConfirmRevoke}
+          onClose={() => setRevokeModalOpen(false)}
+        />
       )}
 
       {lastIn && (
@@ -542,5 +498,6 @@ export function GatePage() {
         </FloatingBar>
       )}
     </main>
+    </ThemeShell>
   );
 }

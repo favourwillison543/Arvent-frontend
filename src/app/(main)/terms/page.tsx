@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     "The plain-language terms for using Arvent to create events, invite guests and check people in.",
 };
 
-const updated = "1 November 2026";
+const updated = "11 December 2026";
 
 export default function TermsPage() {
   return (
@@ -75,6 +75,53 @@ export default function TermsPage() {
           <p>
             Guests can update or withdraw their own response from their invitation
             link at any time.
+          </p>
+        </LegalSection>
+
+        <LegalSection title="Paid tickets and fees">
+          <p>
+            Payments are processed by Paystack. To sell tickets you add a payout
+            account; Arvent then sets up a Paystack subaccount for it, once, and every
+            ticket payment for your events is split through it.
+          </p>
+          <ul className="list-disc space-y-1.5 pl-5">
+            <li>
+              <span className="font-semibold text-foreground">Your share: 96%</span>{" "}
+              of each order&apos;s ticket subtotal, settled by Paystack to your payout
+              account on its settlement schedule. Arvent never holds your money.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Arvent&apos;s share: 4%</span>{" "}
+              of each order&apos;s ticket subtotal, received through Paystack&apos;s
+              split payment. Paystack deducts its processing fee from Arvent&apos;s
+              portion, so Arvent keeps less than 4%. The fee is never an extra
+              deduction from your 96%.
+            </li>
+            <li>
+              <span className="font-semibold text-foreground">Arvent service charge:</span>{" "}
+              a separate ₦100 per paid order, paid by the buyer on top of the tickets.
+              It is Arvent&apos;s charge, not Paystack&apos;s fee, and not part of the 4%.
+              It may not apply to small orders; checkout always shows whether it does
+              before anyone pays. It is not part of your proceeds.
+            </li>
+          </ul>
+          <p>
+            Refunds are handled manually and may be deducted from future settlements
+            according to Paystack&apos;s rules.
+          </p>
+        </LegalSection>
+
+        <LegalSection title="Plans and add-ons">
+          <p>
+            Free, Plus and Pro set how many new events you can create each month and
+            how many Memories photos each new event holds. Prices are shown on the
+            plans page before you pay. Paid plans last one month and don&apos;t renew
+            automatically; if you don&apos;t renew, you move back to Free and nothing you
+            made is deleted.
+          </p>
+          <p>
+            Extra seats for an event and Memories photo packs are one-off purchases
+            for that event only.
           </p>
         </LegalSection>
 

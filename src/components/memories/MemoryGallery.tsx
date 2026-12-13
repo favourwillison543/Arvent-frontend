@@ -10,7 +10,7 @@ import Button from "@/components/ui/Button";
 import FloatingBar from "@/components/ui/FloatingBar";
 import Input from "@/components/ui/Input";
 
-const MAX_PHOTO_SIZE = 20 * 1024 * 1024;
+const MAX_PHOTO_SIZE = 2 * 1024 * 1024;
 
 export type MemoryPhoto = {
   id: string;
@@ -23,11 +23,6 @@ export type MemoryPhoto = {
 function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(0)} MB`;
-}
-
-function formatStorageLimit(bytes: number) {
-  if (bytes >= 1024 * 1024 * 1024) return `${bytes / (1024 * 1024 * 1024)} GB`;
-  return `${Math.round(bytes / (1024 * 1024))} MB`;
 }
 
 /**
@@ -58,6 +53,7 @@ export function MemoryGallery({
   storageLimitBytes = 0,
   storageUsedBytes,
   photoLimit = 0,
+  photoCount,
   photosPerGuest = 1,
   toolbar,
   onSettingsChange,
@@ -74,6 +70,8 @@ export function MemoryGallery({
   /** The API's `usage.usedBytes`; falls back to summing the page. */
   storageUsedBytes?: number;
   photoLimit?: number;
+  /** Photos in the whole album (the API's `usage.photoCount`); falls back to the page. */
+  photoCount?: number;
   photosPerGuest?: 1 | 2;
   /** Extra controls (preview link, copy link) that belong in the header row. */
   toolbar?: ReactNode;
@@ -110,9 +108,12 @@ export function MemoryGallery({
   const pendingBytes = pending.reduce((sum, photo) => sum + photo.file.size, 0);
   const remainingBytes = Math.max(0, storageLimitBytes - usedBytes);
   const contributors = new Set(photos.map((photo) => photo.uploadedBy)).size;
-  const full = photoLimit > 0 && photos.length >= photoLimit;
-  const usedPercent = storageLimitBytes
-    ? Math.min(100, Math.round((usedBytes / storageLimitBytes) * 100))
+  // The allowance is counted in photos (20 per event, more with a Memories pack).
+  const usedPhotos = photoCount ?? photos.length;
+  const remainingPhotos = Math.max(0, photoLimit - usedPhotos);
+  const full = photoLimit > 0 && usedPhotos >= photoLimit;
+  const usedPercent = photoLimit
+    ? Math.min(100, Math.round((usedPhotos / photoLimit) * 100))
     : 0;
 
   function selectPhotos(event: ChangeEvent<HTMLInputElement>) {
@@ -126,7 +127,7 @@ export function MemoryGallery({
         continue;
       }
       if (file.size > MAX_PHOTO_SIZE) {
-        rejected ||= `${file.name} is larger than the 20 MB per-photo limit.`;
+        rejected ||= `${file.name} is larger than the 2 MB per-photo limit.`;
         continue;
       }
       valid.push({ file, src: URL.createObjectURL(file) });
@@ -157,9 +158,11 @@ export function MemoryGallery({
       );
       return;
     }
-    if (photoLimit > 0 && photos.length + pending.length > photoLimit) {
+    if (photoLimit > 0 && usedPhotos + pending.length > photoLimit) {
       toast.error(
-        `This event has ${photoLimit} shared photo slots, and they are full.`,
+        mode === "organizer"
+          ? `All ${photoLimit} photo slots are used. Add a photo pack to upload more.`
+          : `This gallery is full: all ${photoLimit} photo slots are used.`,
       );
       return;
     }
@@ -208,18 +211,13 @@ export function MemoryGallery({
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">
             <span className="rounded-full border border-border px-3 py-1">
-              {photos.length}
+              {usedPhotos}
               {photoLimit > 0 ? ` of ${photoLimit}` : ""}{" "}
-              {photos.length === 1 ? "photo" : "photos"}
+              {(photoLimit || usedPhotos) === 1 ? "photo" : "photos"}
             </span>
             <span className="rounded-full border border-border px-3 py-1">
               {contributors} {contributors === 1 ? "contributor" : "contributors"}
             </span>
-            {storageLimitBytes > 0 && (
-              <span className="rounded-full border border-border px-3 py-1">
-                {formatBytes(remainingBytes)} left
-              </span>
-            )}
           </div>
         </div>
 
@@ -296,9 +294,9 @@ export function MemoryGallery({
 
           <div className="rounded-panel border border-border bg-background p-4">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm font-semibold">Shared storage</span>
+              <span className="text-sm font-semibold">Photo allowance</span>
               <span className="text-sm tabular-nums text-muted-foreground">
-                {formatBytes(usedBytes)} / {formatStorageLimit(storageLimitBytes)}
+                {usedPhotos} / {photoLimit} photos
               </span>
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
@@ -309,15 +307,12 @@ export function MemoryGallery({
             </div>
             <dl className="mt-3 space-y-1.5 text-xs text-muted-foreground">
               <div className="flex items-baseline justify-between gap-3">
-                <dt>Space left</dt>
-                <dd className="tabular-nums">{formatBytes(remainingBytes)}</dd>
+                <dt>Photos left</dt>
+                <dd className="tabular-nums">{remainingPhotos}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt>Photo slots</dt>
-                <dd className="tabular-nums">
-                  {photos.length}
-                  {photoLimit > 0 ? ` of ${photoLimit}` : ""}
-                </dd>
+                <dt>Storage used</dt>
+                <dd className="tabular-nums">{formatBytes(usedBytes)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
                 <dt>Per guest</dt>
@@ -327,7 +322,7 @@ export function MemoryGallery({
               </div>
               <div className="flex items-baseline justify-between gap-3">
                 <dt>Per photo</dt>
-                <dd className="tabular-nums">20 MB max</dd>
+                <dd className="tabular-nums">2 MB max</dd>
               </div>
             </dl>
           </div>

@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 
 import { Icon } from "@/components/ui/Icon";
+import { platformName, type EventDraft } from "@/components/create-event/draft";
 
 type Props = {
   isoDate: string;
@@ -9,6 +10,9 @@ type Props = {
   venue: string;
   address: string;
   mapsHref: string;
+  /** Online and hybrid events add an online row; online-only drops the venue. */
+  format?: EventDraft["format"];
+  platform?: string;
 };
 
 function parts(iso: string) {
@@ -44,6 +48,8 @@ export default function InvitationTiles({
   venue,
   address,
   mapsHref,
+  format = "in_person",
+  platform,
 }: Props) {
   const when = parts(isoDate);
   const place = venue || address;
@@ -93,8 +99,20 @@ export default function InvitationTiles({
         </span>
       </div>
 
+      {format !== "in_person" && (
+        <div className="flex items-center gap-3">
+          <span className={tileBox}>
+            <Icon name="globe" size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className={primary}>Online · {platformName(platform)}</span>
+            <span className={secondary}>The joining link goes to confirmed guests</span>
+          </span>
+        </div>
+      )}
+
       {/* Venue */}
-      {mapsHref ? (
+      {format === "online" ? null : mapsHref ? (
         <a
           href={mapsHref}
           target="_blank"

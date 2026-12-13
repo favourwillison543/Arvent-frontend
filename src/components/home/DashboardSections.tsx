@@ -35,10 +35,17 @@ export function EventCard({
     ) ?? fonts[0];
 
   const date = fmtDate(event.date);
-  const place = event.venueName || event.location;
+  const place =
+    event.format === "online" ? "Online" : event.venueName || event.location;
+  // A paid event waits as a draft until its tickets and payouts are set up.
+  const draft = event.status === "draft";
+  const href =
+    draft && event.admissionMethod === "paid_tickets"
+      ? `/events/${event.id}/tickets`
+      : `/events/${event.id}`;
 
   return (
-    <Link href={`/events/${event.id}`} className="group block">
+    <Link href={href} className="group block">
       <article className="overflow-hidden rounded-panel border border-border bg-surface shadow-sm transition group-hover:-translate-y-0.5">
         <div className="relative overflow-hidden bg-muted">
           <div className="transition duration-300 group-hover:scale-105">
@@ -54,7 +61,7 @@ export function EventCard({
           </div>
 
           <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-2xs font-bold uppercase tracking-wide text-white">
-            Hosting
+            {draft ? "Draft" : event.status === "cancelled" ? "Cancelled" : "Hosting"}
           </span>
 
           {(date || place) && (

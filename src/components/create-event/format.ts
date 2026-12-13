@@ -1,6 +1,6 @@
 /* Formatting helpers shared by every screen that shows a date or a venue. */
 
-import type { EventDraft } from "./draft";
+import { platformName, type EventDraft } from "./draft";
 
 export function fmtDate(date: string) {
   if (!date) return "";
@@ -20,8 +20,12 @@ export function fmtTime(time: string) {
 export const whenOf = (d: EventDraft) =>
   [fmtDate(d.date), fmtTime(d.startTime)].filter(Boolean).join(" · ");
 
-export const whereOf = (d: EventDraft) =>
-  [d.venue, d.address].filter(Boolean).join(", ");
+export const whereOf = (d: EventDraft) => {
+  const place = [d.venue, d.address].filter(Boolean).join(", ");
+  if (d.format === "online") return `Online · ${platformName(d.onlinePlatform)}`;
+  if (d.format === "hybrid") return [place, `also online · ${platformName(d.onlinePlatform)}`].filter(Boolean).join(" · ");
+  return place;
+};
 
 /**
  * The zone abbreviation a guest needs beside the times ("7:00 PM – 11:00 PM WAT").

@@ -1,5 +1,10 @@
 export type MomentKind = "save-the-date" | "announcement" | "milestone" | "thank-you";
 export type MomentStyle = "editorial" | "photo" | "minimal";
+/** A Moment's own lifecycle, separate from any event's. */
+export type MomentStatus = "draft" | "published" | "archived";
+
+/** The event a Moment was explicitly linked to, if any. */
+export type MomentEvent = { id: string; name: string; startAt: string | null };
 
 /**
  * A Moment, exactly as `POST /public/moments` and `GET /public/moments/{id}`
@@ -26,6 +31,12 @@ export type Moment = {
   effectId: string;
   /** An Arvent event id, or "" for a standalone card. */
   eventId: string;
+  /** Only Moments read back from the API carry these; the editor's preview doesn't. */
+  event?: MomentEvent | null;
+  status?: MomentStatus;
+  publishedAt?: string | null;
+  archivedAt?: string | null;
+  updatedAt?: string;
   createdAt: string;
   /** Present on the API's answer; the app builds its own link from the id. */
   shareUrl?: string;

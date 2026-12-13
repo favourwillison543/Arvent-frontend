@@ -10,10 +10,12 @@ import { getPublicGuestList } from "@/lib/api/public";
 beforeEach(() => get.mockReset());
 
 describe("plan limits and the public guest list", () => {
-  it("reads the organiser's plan limits for the Memories form", async () => {
-    get.mockResolvedValue({ plan: "free", limits: { memoriesPhotosPerEvent: 20, memoriesStorageBytes: 524288000 } });
+  it("reads the organiser's plan and usage", async () => {
+    get.mockResolvedValue({ plan: "free", memoriesPhotosPerNewEvent: 20, events: { used: 1, limit: 5 } });
 
-    expect((await getMyPlan()).limits.memoriesPhotosPerEvent).toBe(20);
+    const plan = await getMyPlan();
+    expect(plan.memoriesPhotosPerNewEvent).toBe(20);
+    expect(plan.events.limit).toBe(5);
     expect(get).toHaveBeenCalledWith("/plans/me");
   });
 

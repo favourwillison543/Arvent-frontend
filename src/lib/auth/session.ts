@@ -5,35 +5,40 @@
  * `/home` asks for itself instead: a guest is allowed to see what the workspace
  * is before signing in.
  *
- * The backend keeps the JWT in an HttpOnly `access_token` cookie, so the only
+ * The backend keeps the JWT in an HttpOnly `arvent_at` cookie, so the only
  * truthful answer comes from the API itself — the frontend can't read the
  * cookie's payload, and presence alone doesn't mean it is still valid.
  *
- * The access cookie lives 45 minutes while the refresh cookie outlives it, so
- * "rejected by `/auth/me`" is usually *not* "signed out": it is "the browser
- * arrived after lunch". This module therefore renews the session server-side
- * and hands the API's `Set-Cookie` headers back to the caller, which the proxy
- * writes onto the navigation response. Without that, a returning organizer got
- * a login form while holding a perfectly good refresh token.
+ * The access cookie lives 15 minutes while the refresh cookie lives 30 days, so
+ * a missing or rejected access cookie is usually *not* "signed out": it is "the
+ * browser arrived after lunch". The refresh cookie is scoped to `/auth` and is
+ * never sent with a page, so the proxy bounces such a navigation through
+ * `RESUME_PATH`, where the browser does send it and `renewSession` can spend it.
  */
 
 import { endpoints } from "@/lib/api/endpoints";
 import { serverApiUrl } from "@/lib/config/api";
 import { COOKIE_TRANSPORT } from "@/lib/http/transport";
+import { VISITOR_HEADER, visitorSignature } from "@/lib/http/visitor";
 import { SITE_URL } from "@/lib/site";
 
-/** Must match the API's `SESSION_COOKIE_NAME`. */
-export const SESSION_COOKIE = "access_token";
-export const REFRESH_COOKIE = "refresh_token";
+/** Must match `COOKIE` in the API's `common/auth/cookies.ts`. */
+export const SESSION_COOKIE = "arvent_at";
+export const REFRESH_COOKIE = "arvent_rt";
+/** Always `1`, not a credential: this browser has a session worth renewing. */
+export const SESSION_HINT_COOKIE = "arvent_si";
+
+/** Under `/auth` on purpose: the only place the browser sends the refresh cookie. */
+export const RESUME_PATH = "/auth/resume";
 
 export type SessionVerdict = "authenticated" | "unauthenticated" | "unreachable";
 
-export type SessionCheck = {
+export type SessionCheck = { verdict: SessionVerdict };
+
+export type SessionRenewal = {
   verdict: SessionVerdict;
-  /** Raw `Set-Cookie` values from a renewal; the proxy must forward them. */
-  setCookies?: string[];
-  /** Cookies the API rejected; the proxy expires them in the browser. */
-  clearCookies?: string[];
+  /** Raw `Set-Cookie` lines from the API; the proxy forwards them untouched. */
+  setCookies: string[];
 };
 
 /**
@@ -45,136 +50,94 @@ const ATTEMPTS = 2;
 const ATTEMPT_TIMEOUT_MS = 4000;
 const REFRESH_TIMEOUT_MS = 5000;
 
-/** `Set-Cookie` as the browser will store it, minus the attributes we ignore. */
-export type ParsedCookie = {
-  name: string;
-  value: string;
-  options: {
-    path?: string;
-    /** Next's `cookies.set` takes seconds here, as `Set-Cookie` does. */
-    maxAge?: number;
-    expires?: Date;
-    httpOnly?: boolean;
-    secure?: boolean;
-    sameSite?: "lax" | "strict" | "none";
-  };
-};
-
-/**
- * One `Set-Cookie` line → the shape `NextResponse.cookies.set` accepts.
- *
- * Parsing rather than re-emitting the raw header keeps the attributes explicit:
- * a forwarded `Set-Cookie` must stay HttpOnly (it is the whole point of the
- * design) and must keep its path, or the renewal appears to work and the cookie
- * never comes back.
- */
-export function parseSetCookie(raw: string): ParsedCookie | null {
-  const [pair, ...attributes] = raw.split(";");
-  const separator = pair.indexOf("=");
-
-  if (separator <= 0) return null;
-
-  const name = pair.slice(0, separator).trim();
-  const value = pair.slice(separator + 1).trim();
-
-  if (!name) return null;
-
-  const options: ParsedCookie["options"] = {};
-
-  for (const attribute of attributes) {
-    const [rawKey, ...rest] = attribute.split("=");
-    const key = rawKey.trim().toLowerCase();
-    const attributeValue = rest.join("=").trim();
-
-    if (key === "path" && attributeValue) {
-      options.path = attributeValue;
-    } else if (key === "max-age") {
-      const maxAge = Number(attributeValue);
-      if (Number.isFinite(maxAge)) options.maxAge = maxAge;
-    } else if (key === "expires") {
-      const expires = new Date(attributeValue);
-      if (!Number.isNaN(expires.getTime())) options.expires = expires;
-    } else if (key === "httponly") {
-      options.httpOnly = true;
-    } else if (key === "secure") {
-      options.secure = true;
-    } else if (key === "samesite") {
-      const sameSite = attributeValue.toLowerCase();
-      if (sameSite === "lax" || sameSite === "strict" || sameSite === "none") {
-        options.sameSite = sameSite;
-      }
-    }
-  }
-
-  return { name, value, options };
-}
-
 /** `Headers.getSetCookie()` where the runtime has it; one header otherwise. */
-function setCookieHeaders(response: Response): string[] | undefined {
+function setCookieHeaders(response: Response): string[] {
   const headers = response.headers as Headers & { getSetCookie?: () => string[] };
 
-  const cookies =
-    typeof headers.getSetCookie === "function"
-      ? headers.getSetCookie()
-      : [headers.get("set-cookie")].filter((value): value is string => Boolean(value));
-
-  return cookies.length ? cookies : undefined;
+  return typeof headers.getSetCookie === "function"
+    ? headers.getSetCookie()
+    : [headers.get("set-cookie")].filter((value): value is string => Boolean(value));
 }
 
 /**
- * The access cookie was rejected. Spend one round trip on the refresh cookie:
- * if it is good the visitor never notices, and if it is not the API's 401 is
- * the truthful verdict — one the caller can act on by expiring both cookies.
- *
- * Two headers make this request possible from the server. `X-Auth-Transport`
- * picks the cookie route, exactly as the browser's own refresh does. `Origin`
- * stands in for the one a browser would have sent: the API refuses a
- * cookie-mode POST it cannot place (403 `CSRF_REJECTED`), and a proxy that let
- * that happen would expire a perfectly good session on every first navigation
- * after lunch. The app's own origin is the honest answer — this *is* the app.
+ * Renewals in progress, by refresh token. A refresh token works once, so two
+ * tabs restored together must share one rotation: the second would otherwise be
+ * refused and shown a log in for a session that is fine.
  */
-async function renewSession(
-  cookieHeader: string,
-  refreshEndpoint: string,
-): Promise<SessionCheck> {
-  let response: Response;
+const renewing = new Map<string, Promise<SessionRenewal>>();
+
+/**
+ * Spends the refresh cookie on a new pair.
+ *
+ * The API's `Set-Cookie` lines are handed back raw. Rebuilding them would drop
+ * attributes such as `Partitioned`, and the browser would then keep the old
+ * refresh cookie *beside* the new one — and replaying an old one ends the
+ * session as stolen.
+ */
+export function renewSession(
+  refreshToken: string | undefined,
+  from?: Headers,
+): Promise<SessionRenewal> {
+  if (!refreshToken) {
+    return Promise.resolve({ verdict: "unauthenticated", setCookies: [] });
+  }
+
+  let renewal = renewing.get(refreshToken);
+
+  if (!renewal) {
+    renewal = requestRenewal(refreshToken, from).finally(() =>
+      renewing.delete(refreshToken),
+    );
+    renewing.set(refreshToken, renewal);
+  }
+
+  return renewal;
+}
+
+async function requestRenewal(
+  refreshToken: string,
+  from?: Headers,
+): Promise<SessionRenewal> {
+  const refreshEndpoint = serverApiUrl(endpoints.auth.refresh);
+  const userAgent = from?.get("user-agent");
+  const visitor = from && visitorSignature(from);
+
+  if (!refreshEndpoint) {
+    console.error("API_URL is not configured.");
+    return { verdict: "unreachable", setCookies: [] };
+  }
 
   try {
-    response = await fetch(refreshEndpoint, {
+    const response = await fetch(refreshEndpoint, {
       method: "POST",
       headers: {
-        cookie: cookieHeader,
+        cookie: `${REFRESH_COOKIE}=${refreshToken}`,
         accept: "application/json",
         ...COOKIE_TRANSPORT,
+        // The API refuses a write it cannot place (403 `CSRF_REJECTED`), and
+        // this app is the honest answer to where it came from.
         origin: SITE_URL,
+        // The API records device and address on the session; keep them the person's.
+        ...(userAgent ? { "user-agent": userAgent } : {}),
+        ...(visitor ? { [VISITOR_HEADER]: visitor } : {}),
       },
       cache: "no-store",
       signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
     });
-  } catch (error) {
-    // A failed request is not a failed session: nothing may be cleared here, or
-    // a flaky minute on the organizer's train would sign them out for good.
-    console.error("Session refresh failed:", error);
-    return { verdict: "unreachable" };
-  }
 
-  if (response.ok) {
-    return { verdict: "authenticated", setCookies: setCookieHeaders(response) };
-  }
+    if (response.status >= 500 || response.status === 429) {
+      return { verdict: "unreachable", setCookies: [] };
+    }
 
-  if (response.status === 401 || response.status === 403) {
-    // The API does not clear the cookies it has rejected (verified: the 401
-    // carries no `Set-Cookie`), so every later request would carry two corpses.
-    // The proxy expires them instead.
     return {
-      verdict: "unauthenticated",
-      clearCookies: [SESSION_COOKIE, REFRESH_COOKIE],
+      verdict: response.ok ? "authenticated" : "unauthenticated",
+      setCookies: setCookieHeaders(response),
     };
+  } catch (error) {
+    // A failed request is not a failed session, so nothing is cleared.
+    console.error("Session refresh failed:", error);
+    return { verdict: "unreachable", setCookies: [] };
   }
-
-  return response.status >= 500 || response.status === 429
-    ? { verdict: "unreachable" }
-    : { verdict: "unauthenticated" };
 }
 
 /**
@@ -183,12 +146,13 @@ async function renewSession(
  */
 export async function verifySession(
   cookieHeader: string | null | undefined,
+  from?: Headers,
 ): Promise<SessionCheck> {
   const meEndpoint = serverApiUrl(endpoints.auth.currentUser);
-  const refreshEndpoint = serverApiUrl(endpoints.auth.refresh);
+  const visitor = from && visitorSignature(from);
 
   // Without auth configuration there is nothing to verify against.
-  if (!meEndpoint || !refreshEndpoint) {
+  if (!meEndpoint) {
     console.error("API_URL is not configured.");
     return { verdict: "unauthenticated" };
   }
@@ -201,7 +165,11 @@ export async function verifySession(
     try {
       response = await fetch(meEndpoint, {
         method: "GET",
-        headers: { cookie: cookieHeader, accept: "application/json" },
+        headers: {
+          cookie: cookieHeader,
+          accept: "application/json",
+          ...(visitor ? { [VISITOR_HEADER]: visitor } : {}),
+        },
         cache: "no-store",
         signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
       });
@@ -211,12 +179,6 @@ export async function verifySession(
     }
 
     if (response.ok) return { verdict: "authenticated" };
-
-    // The backend answered and rejected this cookie: the access token has
-    // expired, which says nothing yet about the refresh token.
-    if (response.status === 401 || response.status === 403) {
-      return renewSession(cookieHeader, refreshEndpoint);
-    }
 
     // A server-side fault may be a blip, so the loop retries it. Any other
     // rejection is the backend's verdict on the cookie, not a fault.

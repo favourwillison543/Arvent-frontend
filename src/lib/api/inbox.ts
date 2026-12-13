@@ -6,7 +6,11 @@ export type InboxKind =
   | "rsvp_changed"
   | "reconfirmation_answered"
   | "event_archived"
-  | "plan_limit_reached";
+  | "plan_limit_reached"
+  /** A guest said they are on the way or running late. */
+  | "guest_arrival"
+  /** A buyer's bank is disputing a payment, or has settled it. */
+  | "payment_dispute";
 
 /** One organiser notification (`GET /notifications`). */
 export type InboxItem = {

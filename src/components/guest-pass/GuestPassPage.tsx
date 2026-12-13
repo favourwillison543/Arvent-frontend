@@ -9,11 +9,11 @@ import { useGuest } from "@/hooks/useGuest";
 import Button from "@/components/ui/Button";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import ThemeShell from "@/components/create-event/ThemeShell";
-import { eventToDraft } from "@/components/create-event/eventToDraft";
 import { fmtTime } from "@/components/create-event/format";
 import { passDate } from "@/lib/utils/pass";
 
 import GuestPassSheet from "./GuestPassSheet";
+import { passDraft } from "./passDraft";
 
 export function GuestPassPage() {
   const { token } = useParams<{ token: string }>();
@@ -29,10 +29,7 @@ export function GuestPassPage() {
   const [copied, setCopied] = useState(false);
   const [printError, setPrintError] = useState("");
 
-  const draft = useMemo(
-    () => (event ? eventToDraft(event) : null),
-    [event],
-  );
+  const draft = useMemo(() => (event ? passDraft(event) : null), [event]);
 
   if (isLoading) {
     return <LoadingScreen />;
@@ -90,37 +87,9 @@ export function GuestPassPage() {
     <ThemeShell draft={draft}>
       <main
         data-pass-page
-        className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-between gap-8 bg-transparent px-5 pb-12 pt-8 sm:px-8 sm:pt-12 print:max-w-none print:justify-start print:gap-0 print:p-0"
+        className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 bg-transparent px-5 py-10 print:max-w-none print:justify-start print:gap-0 print:p-0"
       >
-        {/* <header
-          data-pass-chrome
-          className="flex items-center justify-between gap-4 border-b border-[color:var(--line)] pb-4"
-        >
-          <Link
-            href="/"
-            aria-label="Arvent home"
-            className="flex items-center text-[color:var(--ink)]"
-          >
-            <span
-              aria-hidden="true"
-              className="inline-block h-5 w-28 bg-current"
-              style={{
-                WebkitMask:
-                  "url(/brand/arvent-wordmark.svg) no-repeat left center / contain",
-                mask: "url(/brand/arvent-wordmark.svg) no-repeat left center / contain",
-              }}
-            />
-          </Link>
-
-          <Link
-            href={invitationHref}
-            className="text-sm font-medium underline decoration-[color:var(--line)] underline-offset-4 transition hover:decoration-[color:var(--ink)] ev-muted"
-          >
-            View invitation
-          </Link>
-        </header> */}
-
-        <section className="my-auto flex flex-col gap-6 print:my-0">
+        <section className="flex flex-col gap-4 print:my-0">
           <GuestPassSheet
             eventName={event.name}
             guestName={guest.name}
@@ -132,6 +101,7 @@ export function GuestPassPage() {
             guestId={guest.id}
             reference={reference}
             partyOf={1 + (guest.additionalGuestCount ?? 0)}
+            style={event.passStyle}
           />
 
           <div
@@ -190,8 +160,8 @@ export function GuestPassPage() {
           )}
         </section>
 
-        <footer data-pass-chrome className="pt-2">
-          <p className="max-w-md text-xs leading-relaxed ev-faint">
+        <footer data-pass-chrome>
+          <p className="text-center text-xs leading-relaxed ev-faint">
             Save pass opens your print sheet so you can save as PDF. Keep this
             personal link private, as anyone with it can view your RSVP.
           </p>

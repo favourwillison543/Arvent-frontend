@@ -52,12 +52,14 @@ export type CreateEventInput = {
   doorsOpenTime?: string | null;
   /** `HH:mm`, e.g. `18:00`. */
   programStartTime: string;
+  /** `HH:mm`; earlier than the start = ends the next day. */
+  programEndTime?: string | null;
   /** IANA name, e.g. `Africa/Lagos`. */
   timezone?: string;
-  /** Venue or short place name. 1–200 characters. */
-  venueName: string;
-  /** Street address / directions. 1–500 characters. */
-  location: string;
+  /** Venue or short place name. 1–200 characters. Optional for online events. */
+  venueName?: string;
+  /** Street address / directions. 1–500 characters. Optional for online events. */
+  location?: string;
   landmark?: string | null;
   mapsUrl?: string | null;
   /** The city, for the Discover filter. Omitted = inferred from `location`. */
@@ -67,8 +69,8 @@ export type CreateEventInput = {
   country?: string | null;
   visibility: EventVisibility;
   rsvpAccess: RsvpAccess;
-  /** Total seats including additional guests. Omit for unlimited. */
-  capacity?: number | null;
+  /** Total seats including additional guests. Omit for the 30 included; more must be bought. */
+  capacity?: number;
   /** How many "plus ones" each guest may bring. 0–20. */
   maxAdditionalGuests?: number;
   waitlistEnabled?: boolean;
@@ -79,6 +81,21 @@ export type CreateEventInput = {
    * `background`, `themeImage`, …). Unknown keys are kept.
    */
   eventColors?: Record<string, string> | null;
+  /**
+   * The guest pass and door list look (`{ themeId, mode }`), set in event
+   * settings. `null` = follow the invitation design.
+   */
+  passStyle?: PassStyle | null;
+  format?: EventFormat;
+  onlinePlatform?: OnlinePlatform | null;
+  /** Private: only going guests and ticket holders see these, once released. */
+  onlineJoinUrl?: string | null;
+  onlineJoinInstructions?: string | null;
+  onlineJoinPassword?: string | null;
+  /** null = not released; now or a past time = guests can see the details. */
+  onlineAccessReleaseAt?: string | null;
+  /** Free RSVP (default) or paid tickets. Fixed once a draft has guests or orders. */
+  admissionMethod?: AdmissionMethod;
   memoriesEnabled?: boolean;
   memoriesAccess?: MemoriesAccess;
   memoriesStorageLimitBytes?: number;
@@ -99,6 +116,37 @@ export type UpdateEventInput = Partial<CreateEventInput> & {
   confirmOverCapacity?: boolean;
 };
 
+export type AdmissionMethod = "free_rsvp" | "paid_tickets";
+
+export type EventFormat = "in_person" | "online" | "hybrid";
+export type OnlinePlatform = "zoom" | "google_meet" | "microsoft_teams" | "youtube_live" | "custom";
+
+/** The organiser's copy of the private joining details (online and hybrid only). */
+export type OnlineDetails = {
+  joinUrl: string | null;
+  instructions: string | null;
+  password: string | null;
+  accessReleaseAt: string | null;
+  released: boolean;
+};
+
+/** The organizer's own look for the guest pass and door list. */
+export type PassStyle = {
+  /** A theme from the invitation catalogue. */
+  themeId?: string;
+  mode?: "light" | "dark";
+  /** A font from the invitation catalogue, for the ticket's name and title. */
+  fontId?: string;
+  /** #rrggbb: the ticket's stripe and type label. */
+  accent?: string;
+  /** "classic" card, or "stub" with a tear-off edge. */
+  layout?: "classic" | "stub";
+  /** "show" puts the event image across the top of each ticket. */
+  poster?: "show" | "hide";
+  /** One line printed on every ticket (dress code, entry note). Max 140. */
+  note?: string;
+};
+
 /** `PATCH /events/{id}/cancel`, the extension next to `/publish`. */
 export type CancelEventInput = {
   /** Shown to visitors. */
@@ -117,6 +165,7 @@ export type Event = {
   date: string;
   doorsOpenTime: string | null;
   programStartTime: string;
+  programEndTime?: string | null;
   timezone: string;
   venueName: string;
   location: string;
@@ -129,6 +178,18 @@ export type Event = {
   waitlistEnabled: boolean;
   dressCode: string | null;
   eventColors: Record<string, string> | null;
+  passStyle?: PassStyle | null;
+  admissionMethod?: AdmissionMethod;
+  format?: EventFormat;
+  onlinePlatform?: OnlinePlatform | null;
+  /** Organiser views only; `null` for in-person events. */
+  online?: OnlineDetails | null;
+  /** Organiser views only: included and bought seats (§3). */
+  capacityAllowance?: {
+    includedSeats: number;
+    purchasedSeats: number;
+    authorisedCapacity: number;
+  };
   memoriesEnabled?: boolean;
   memoriesAccess?: MemoriesAccess;
   memoriesStorageLimitBytes?: number;

@@ -50,6 +50,7 @@ export default function ThemeShell({
 
   return (
     <div
+      data-dialog-root
       className={`ev relative min-h-dvh overflow-x-clip font-sans ${
         workspace ? "workspace-theme" : ""
       }`}

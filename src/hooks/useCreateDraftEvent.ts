@@ -21,8 +21,8 @@ import { eventKeys, usePublishEvent } from "@/hooks/useEvents";
  * have** — the whitelist rejects unknown keys with a 400.
  *
  * `startTime` becomes `programStartTime` as typed (`HH:mm`); the date stays a
- * calendar string, exactly as the contract wants it. `endTime` is draft-only
- * (PRD §16) and is not sent.
+ * calendar string, exactly as the contract wants it. `endTime` is sent as
+ * `programEndTime` (spec §2.3); empty means no set end.
  */
 export function toCreateEventInput(
   draft: EventDraft,
@@ -30,6 +30,12 @@ export function toCreateEventInput(
 ): CreateEventInput {
   const venueName = draft.venue.trim();
   const address = draft.address.trim();
+  const online = draft.format !== "in_person";
+  // An online event has no venue; a blank one is simply not sent.
+  const place =
+    draft.format === "online" && !venueName
+      ? {}
+      : { venueName, location: address || venueName, city: draft.city.trim() || null };
 
   return {
     name: draft.title.trim(),
@@ -38,19 +44,32 @@ export function toCreateEventInput(
     ...(imageUrl ? { imageUrl } : {}),
     date: draft.date,
     programStartTime: draft.startTime || "18:00",
+    // Optional; earlier than the start means it ends after midnight.
+    programEndTime: draft.endTime || null,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    venueName,
-    // `location` is required and is the street address; when the host only gave
-    // a venue name, that name is the location rather than an empty string.
-    location: address || venueName,
-    // Explicit city for Discover; null lets the API infer it from the address.
-    city: draft.city.trim() || null,
+    // `location` is the street address; when the host only gave a venue name,
+    // that name is the location. City: null lets the API infer it.
+    ...place,
+    format: draft.format,
+    ...(online
+      ? {
+          onlinePlatform: draft.onlinePlatform || null,
+          onlineJoinUrl: draft.onlineJoinUrl.trim() || null,
+          onlineJoinInstructions: draft.onlineJoinInstructions.trim() || null,
+          onlineJoinPassword: draft.onlineJoinPassword.trim() || null,
+          onlineAccessReleaseAt:
+            draft.onlineShare === "now"
+              ? (draft.onlineReleasedAt ?? new Date().toISOString())
+              : null,
+        }
+      : {}),
     visibility: draft.visibility,
     rsvpAccess: draft.requireApproval ? "request" : "open",
     ...(draft.capacity ? { capacity: Number(draft.capacity) } : {}),
     maxAdditionalGuests: draft.plusOnes,
     showGuestCount: draft.showGuestList,
     eventColors: eventColors(draft),
+    ...(draft.paidTickets ? { admissionMethod: "paid_tickets" as const } : {}),
     ...memorySettings(draft),
   };
 }
@@ -88,12 +107,8 @@ function memorySettings(draft: EventDraft): Partial<CreateEventInput> {
     ...(draft.memoriesAccess === undefined
       ? {}
       : { memoriesAccess: draft.memoriesAccess }),
-    ...(draft.memoriesStorageLimitBytes === undefined
-      ? {}
-      : { memoriesStorageLimitBytes: draft.memoriesStorageLimitBytes }),
-    ...(draft.memoriesPhotoLimit === undefined
-      ? {}
-      : { memoriesPhotoLimit: draft.memoriesPhotoLimit }),
+    // Photo and storage limits are never sent: the API sets them from the
+    // event's photo allowance (20 included + packs bought).
     ...(draft.memoriesPhotosPerGuest === undefined
       ? {}
       : { memoriesPhotosPerGuest: draft.memoriesPhotosPerGuest }),
@@ -148,6 +163,9 @@ function withPublished(base: Event, body: unknown): Event {
   return { ...base, ...patch, id: base.id };
 }
 
+/** Seats every event includes; the API enforces the same number. */
+export const INCLUDED_SEATS = 30;
+
 export function useCreateDraftEvent() {
   const queryClient = useQueryClient();
   const { publishEvent: publish, isPublishing } = usePublishEvent();
@@ -155,7 +173,10 @@ export function useCreateDraftEvent() {
   const createMutation = useMutation({
     mutationFn: async (draft: EventDraft) => {
       const imageUrl = await resolveImageUrl(draft.image);
-      const created = await createEvent(toCreateEventInput(draft, imageUrl));
+      // 30 seats come with every event; more are bought once it exists (§3.2).
+      const input = toCreateEventInput(draft, imageUrl);
+      if (input.capacity && input.capacity > INCLUDED_SEATS) input.capacity = INCLUDED_SEATS;
+      const created = await createEvent(input);
       const id = readEventId(created);
 
       if (!id) {
@@ -171,6 +192,13 @@ export function useCreateDraftEvent() {
       }
 
       let published: unknown;
+
+      // A paid event can't be published until it has tickets and a payout
+      // account: it stays a draft and the organiser finishes on the Tickets tab.
+      if (draft.paidTickets) {
+        queryClient.setQueryData(eventKeys.detail(id), { ...created, id });
+        return { ...created, id } as Event;
+      }
 
       try {
         // Created as a draft, published as a second call (PRD §4.3).
