@@ -1,3 +1,4 @@
+import type { EmailWaitReason } from "@/lib/api/eventEmails";
 import type { GuestRsvpStatus, ReconfirmationStatus } from "@/lib/types/guest";
 
 /**
@@ -117,10 +118,13 @@ export type RosterGuest = {
   arrival: { status: "on_the_way" | "running_late" | null; updatedAt: string | null };
   /** This round's email; `null` = none queued. `sent` = accepted by the provider. */
   emailDelivery: {
-    status: "pending" | "sent" | "failed";
+    /** `expired` = no longer relevant before it could be sent; `error` says why. */
+    status: "pending" | "sent" | "failed" | "expired";
     sentAt: string | null;
     attempts: number;
     error: string | null;
+    /** Why a pending email is waiting; `null` = next in line. */
+    waitingFor?: EmailWaitReason | null;
   } | null;
 };
 

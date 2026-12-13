@@ -30,7 +30,7 @@ export type PublicEvent = Event & {
 /** Light or dark for the guest pass, derived by the API from the event's design. */
 export type PassTheme = {
   mode: "light" | "dark";
-  source: "explicit" | "background" | "default";
+  source: "custom" | "explicit" | "background" | "default";
   themeId: string | null;
 };
 

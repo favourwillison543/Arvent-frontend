@@ -16,6 +16,7 @@ export function eventToDraft(event: ApiEvent): EventDraft {
     startTime: event.programStartTime
       ? String(event.programStartTime).slice(0, 5)
       : defaultDraft.startTime,
+    endTime: event.programEndTime ? String(event.programEndTime).slice(0, 5) : "",
     venue: event.venueName ?? "",
     address: event.location ?? "",
     city: event.city ?? "",
@@ -46,6 +47,15 @@ export function eventToDraft(event: ApiEvent): EventDraft {
 
     background: colors?.background ?? undefined,
     themeImage: colors?.themeImage ?? undefined,
+
+    format: event.format ?? "in_person",
+    onlinePlatform: event.onlinePlatform ?? "",
+    onlineJoinUrl: event.online?.joinUrl ?? "",
+    onlineJoinInstructions: event.online?.instructions ?? "",
+    onlineJoinPassword: event.online?.password ?? "",
+    onlineShare: event.online?.accessReleaseAt ? "now" : "later",
+    onlineReleasedAt: event.online?.accessReleaseAt ?? undefined,
+    seatsPaidFor: event.capacityAllowance?.authorisedCapacity,
   };
 }
 

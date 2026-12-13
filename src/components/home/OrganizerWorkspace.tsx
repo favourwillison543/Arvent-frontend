@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import HomeSidebar from "@/components/home/HomeSidebar";
 import ThemeHint from "@/components/theme/ThemeHint";
+import AppHeader from "@/components/home/AppHeader";
 
 /**
  * Shared application frame for organizer routes.
@@ -24,7 +25,8 @@ export default function OrganizerWorkspace({
     <div className="organizer-workspace flex min-h-dvh bg-dashboard">
       <HomeSidebar />
 
-      <main className="min-h-dvh min-w-0 flex-1 pb-float lg:pb-12">
+      <main className="min-h-dvh min-w-0 flex-1 pb-float has-[>.app-header]:[--app-header-h:3.5rem] lg:pb-12">
+        <AppHeader />
         {children}
       </main>
 

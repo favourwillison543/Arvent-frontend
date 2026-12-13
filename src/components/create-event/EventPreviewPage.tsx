@@ -20,10 +20,12 @@ import InvitationSurface from "@/components/invitation/InvitationSurface";
 import InvitationTiles from "@/components/invitation/InvitationTiles";
 import { RsvpActions, RsvpBar, RsvpPrompt } from "@/components/invitation/RsvpBlock";
 import { RsvpSheet } from "@/components/invitation/RsvpPanel";
+import { TicketPreview } from "@/components/tickets/TicketPanel";
 import ReminderDialog from "@/components/invitation/ReminderDialog";
 import { useAuth } from "@/hooks/useAuth";
 import { useCreateDraftEvent } from "@/hooks/useCreateDraftEvent";
 import { describeError } from "@/lib/http/errorMessage";
+import { isEventLimitError, seePlansAction } from "@/components/subscription/planLimit";
 import { useCreateDraft } from "./CreateDraftProvider";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 
@@ -77,7 +79,11 @@ export default function EventPreviewPage() {
          the RSVP panel already occupying the float slot. */
       toast.error(
         describeError(cause, "We couldn’t create this event. Please try again."),
-        { id: "create-event-error", duration: Infinity },
+        {
+          id: "create-event-error",
+          duration: Infinity,
+          ...(isEventLimitError(cause) ? { action: seePlansAction((href) => router.push(href)) } : {}),
+        },
       );
     }
   }, [
@@ -220,6 +226,10 @@ export default function EventPreviewPage() {
      `requireApproval` is sent as `rsvpAccess: "request"` by
      `toCreateEventInput`, so the block must say "Request to join" here too. */
   const rsvpAccess = draft.requireApproval ? "request" : "open";
+  // Paid events show the ticket box guests will see, not the free RSVP.
+  const paid = !!draft.paidTickets;
+  const previewBuy = () =>
+    toast.info("This is a preview. Guests buy tickets here once the event is published.");
 
   const chooseStatus = (value: string) => {
     setPreviewChoice(value);
@@ -305,16 +315,20 @@ export default function EventPreviewPage() {
           className="pt-16 lg:pt-20"
           draft={draft}
           rsvp={
-            <>
-              <RsvpPrompt rsvpAccess={rsvpAccess} />
+            paid ? (
+              <TicketPreview types={draft.ticketTypes ?? []} onBuy={previewBuy} />
+            ) : (
+              <>
+                <RsvpPrompt rsvpAccess={rsvpAccess} />
 
-              <RsvpActions
-                draft={draft}
-                size="lg"
-                chosen={previewChoice}
-                onSelect={chooseStatus}
-              />
-            </>
+                <RsvpActions
+                  draft={draft}
+                  size="lg"
+                  chosen={previewChoice}
+                  onSelect={chooseStatus}
+                />
+              </>
+            )
           }
           intro={<InvitationDescription description={draft.description} />}
           host={<InvitationHost hostName={draft.host || "You"} />}
@@ -334,6 +348,8 @@ export default function EventPreviewPage() {
               venue={draft.venue}
               address={draft.address}
               mapsHref={mapsHref}
+              format={draft.format}
+              platform={draft.onlinePlatform}
             />
           }
           about={
@@ -345,7 +361,15 @@ export default function EventPreviewPage() {
         {/* Phones keep the RSVP within thumb reach: the invitation's own bar,
             same height above the tab bar, same two answers. */}
         <RsvpBar>
-          <RsvpActions draft={draft} chosen={previewChoice} onSelect={chooseStatus} />
+          {paid ? (
+            <div className="p-1">
+              <Button fullWidth onClick={previewBuy}>
+                Get tickets
+              </Button>
+            </div>
+          ) : (
+            <RsvpActions draft={draft} chosen={previewChoice} onSelect={chooseStatus} />
+          )}
         </RsvpBar>
 
         {/* The guest's own sheet, so the organizer can walk the RSVP — the

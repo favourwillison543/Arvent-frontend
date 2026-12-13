@@ -46,6 +46,7 @@ export function useReconfirmation(eventId: string) {
       void queryClient.invalidateQueries({ queryKey: ["guests", eventId] });
       void queryClient.invalidateQueries({ queryKey: ["gate-list", eventId] });
       void queryClient.invalidateQueries({ queryKey: ["reconfirmation-roster", eventId] });
+      void queryClient.invalidateQueries({ queryKey: ["event-emails", eventId] });
     },
   });
 

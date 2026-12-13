@@ -7,7 +7,13 @@ import Select from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
 import { EVENT_TITLE } from "@/components/ui/Container";
 import { fonts } from "./themes";
-import type { Errors, EventDraft, Update } from "./draft";
+import { onlinePlatforms, type Errors, type EventDraft, type Update } from "./draft";
+
+const formats: [EventDraft["format"], string][] = [
+  ["in_person", "In person"],
+  ["online", "Online"],
+  ["hybrid", "In person and online"],
+];
 
 const eventTypes: [EventDraft["eventType"], string][] = [
   ["party", "Party"],
@@ -39,6 +45,8 @@ export default function EventDetails({
   afterTitle?: ReactNode;
 }) {
   const font = fonts.find((f) => f.id === draft.fontId) ?? fonts[0];
+  // Seats that cost nothing more: 30 included, or what an edited event already has.
+  const paidFor = Math.max(30, draft.seatsPaidFor ?? 30);
 
   return (
     <div className="space-y-6">
@@ -180,38 +188,134 @@ export default function EventDetails({
           />
         </FieldRow>
 
-        <FieldRow icon="pin" error={errors.venue}>
-          <Input
+        <FieldRow icon="globe">
+          <Select
             variant="bare"
-            aria-label="Location"
-            value={draft.venue}
-            maxLength={200}
-            onChange={(e) => update("venue", e.target.value)}
-            placeholder="Location or venue"
-          />
+            aria-label="Where it happens"
+            value={draft.format}
+            onChange={(event) => update("format", event.target.value as EventDraft["format"])}
+          >
+            {formats.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
         </FieldRow>
 
-        <FieldRow icon="pin">
-          <Input
-            variant="bare"
-            aria-label="Address or area"
-            value={draft.address}
-            onChange={(e) => update("address", e.target.value)}
-            placeholder="Address or area (optional)"
-          />
-        </FieldRow>
+        {draft.format !== "online" && (
+          <>
+            <FieldRow icon="pin" error={errors.venue}>
+              <Input
+                variant="bare"
+                aria-label="Location"
+                value={draft.venue}
+                maxLength={200}
+                onChange={(e) => update("venue", e.target.value)}
+                placeholder="Location or venue"
+              />
+            </FieldRow>
 
-        <FieldRow icon="pin">
-          <Input
-            variant="bare"
-            aria-label="City"
-            value={draft.city}
-            maxLength={120}
-            autoComplete="address-level2"
-            onChange={(e) => update("city", e.target.value)}
-            placeholder="City, e.g. Lagos (helps people find it in Discover)"
-          />
-        </FieldRow>
+            <FieldRow icon="pin">
+              <Input
+                variant="bare"
+                aria-label="Address or area"
+                value={draft.address}
+                onChange={(e) => update("address", e.target.value)}
+                placeholder="Address or area (optional)"
+              />
+            </FieldRow>
+
+            <FieldRow icon="pin">
+              <Input
+                variant="bare"
+                aria-label="City"
+                value={draft.city}
+                maxLength={120}
+                autoComplete="address-level2"
+                onChange={(e) => update("city", e.target.value)}
+                placeholder="City, e.g. Lagos (helps people find it in Discover)"
+              />
+            </FieldRow>
+          </>
+        )}
+
+        {draft.format !== "in_person" && (
+          <>
+            <FieldRow icon="globe" error={errors.onlinePlatform}>
+              <Select
+                variant="bare"
+                aria-label="Online platform"
+                value={draft.onlinePlatform}
+                onChange={(event) =>
+                  update("onlinePlatform", event.target.value as EventDraft["onlinePlatform"])
+                }
+              >
+                <option value="">Online platform</option>
+                {onlinePlatforms.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </FieldRow>
+
+            <FieldRow icon="link" error={errors.onlineJoinUrl}>
+              <Input
+                variant="bare"
+                aria-label="Joining link"
+                type="url"
+                inputMode="url"
+                maxLength={1000}
+                value={draft.onlineJoinUrl}
+                onChange={(e) => update("onlineJoinUrl", e.target.value)}
+                placeholder="Meeting or livestream link (https://…)"
+              />
+            </FieldRow>
+
+            <FieldRow icon="link">
+              <Input
+                variant="bare"
+                aria-label="Passcode"
+                maxLength={200}
+                autoComplete="off"
+                value={draft.onlineJoinPassword}
+                onChange={(e) => update("onlineJoinPassword", e.target.value)}
+                placeholder="Passcode (optional)"
+              />
+            </FieldRow>
+
+            <FieldRow icon="text" top>
+              <Textarea
+                variant="bare"
+                aria-label="Joining instructions"
+                rows={2}
+                maxLength={2000}
+                value={draft.onlineJoinInstructions}
+                onChange={(e) => update("onlineJoinInstructions", e.target.value)}
+                placeholder="How to join (optional)"
+              />
+            </FieldRow>
+
+            <FieldRow icon="eye">
+              <Select
+                variant="bare"
+                aria-label="When guests get the link"
+                value={draft.onlineShare}
+                onChange={(event) =>
+                  update("onlineShare", event.target.value as EventDraft["onlineShare"])
+                }
+              >
+                <option value="later">Share the link later</option>
+                <option value="now">Show the link to confirmed guests now</option>
+              </Select>
+            </FieldRow>
+            <p className="-mt-1 px-1 text-xs text-muted-foreground">
+              The link is private. It never appears on the public page; only
+              {draft.paidTickets ? " ticket holders" : " guests who are going"} see it, once you share it.
+            </p>
+          </>
+        )}
 
         <FieldRow icon="people" error={errors.capacity}>
           <Input
@@ -223,9 +327,19 @@ export default function EventDetails({
             inputMode="numeric"
             value={draft.capacity}
             onChange={(e) => update("capacity", e.target.value)}
-            placeholder="Unlimited spots"
+            placeholder="Spots (30 included)"
           />
         </FieldRow>
+        {Number.isInteger(Number(draft.capacity)) && Number(draft.capacity) > paidFor && (
+          <p className="-mt-1 px-1 text-xs text-muted-foreground">
+            {paidFor > 30 ? `${paidFor} spots are already covered.` : "30 spots are included."}{" "}
+            <span className="font-semibold text-foreground">
+              {Number(draft.capacity) - paidFor} extra × ₦100 = ₦
+              {((Number(draft.capacity) - paidFor) * 100).toLocaleString("en-NG")}
+            </span>
+            , paid securely after you save.
+          </p>
+        )}
 
         <FieldRow icon="text" top error={errors.description}>
           <Textarea

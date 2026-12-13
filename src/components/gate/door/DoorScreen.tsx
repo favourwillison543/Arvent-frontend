@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import ThemeShell from "@/components/create-event/ThemeShell";
+import { withPassStyle } from "@/components/guest-pass/passDraft";
 import { fmtDate, fmtTime } from "@/components/create-event/format";
 import Button from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Avatar";
@@ -59,6 +60,25 @@ const remainingSeatsOf = (g: DoorGuestItem) =>
   typeof g.remainingSeats === "number"
     ? Math.max(0, g.remainingSeats)
     : Math.max(0, g.seats - checkedSeatsOf(g));
+
+const compact = (s: string) =>
+  s.toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
+
+/**
+ * Door search (§12.4): a name, a pass or ticket reference, or a name narrowed
+ * by the last four characters of the reference ("ada 4m3x").
+ */
+function doorMatch(guest: DoorGuestItem, query: string) {
+  const ref = compact(guest.passReference ?? "");
+  const words = query.split(/\s+/);
+  const tail = words.length > 1 ? words[words.length - 1] : "";
+  if (/^[0-9a-z]{4}$/i.test(tail) && ref.endsWith(compact(tail))) {
+    return guest.name.toLowerCase().includes(words.slice(0, -1).join(" "));
+  }
+  if (guest.name.toLowerCase().includes(query)) return true;
+  const typed = compact(query);
+  return typed.length >= 4 && ref.includes(typed);
+}
 
 export default function DoorScreen() {
   const params = useParams<{ id: string }>();
@@ -151,8 +171,10 @@ export default function DoorScreen() {
   const query = q.trim().toLowerCase();
 
   const checkIn = (guest: DoorGuestItem) => {
-    checkInGuest(guest.id, remainingSeatsOf(guest) || guest.seats);
-    setLastIn({ id: guest.id, name: guest.name });
+    // The "checked in" banner only once the API agreed (a refunded ticket is refused).
+    void checkInGuest(guest.id, remainingSeatsOf(guest) || guest.seats).then(
+      (ok) => ok && setLastIn({ id: guest.id, name: guest.name }),
+    );
   };
 
   const addWalkIn = (rawName: string) => {
@@ -168,9 +190,7 @@ export default function DoorScreen() {
 
   const base = rows
     .filter((guest) => {
-      if (query && !guest.name.toLowerCase().includes(query)) {
-        return false;
-      }
+      if (query && !doorMatch(guest, query)) return false;
 
       if (view === "waiting") return remainingSeatsOf(guest) > 0;
       if (view === "in") return remainingSeatsOf(guest) === 0;
@@ -228,7 +248,7 @@ export default function DoorScreen() {
           : "Every expected guest is already inside. Add a walk-in if someone arrives without an RSVP.";
 
   return (
-    <ThemeShell draft={{ ...draft, effectId: "none" }}>
+    <ThemeShell draft={withPassStyle({ ...draft, effectId: "none" }, event.passStyle)}>
       <main className="ev-dash min-h-dvh pb-[calc(var(--app-bottom-nav-h,0px)+env(safe-area-inset-bottom)+3rem)] text-foreground">
         {/* Top bar */}
         <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-md">
@@ -371,7 +391,7 @@ export default function DoorScreen() {
                   setLetter(null);
                   setLimit(PAGE);
                 }}
-                placeholder="Search guest"
+                placeholder="Name, reference, or name + last 4"
                 className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
               {q && (

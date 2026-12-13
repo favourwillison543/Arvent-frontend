@@ -92,4 +92,35 @@ describe("toCreateEventInput", () => {
       toCreateEventInput({ ...draft, requireApproval: true }).rsvpAccess,
     ).toBe("request");
   });
+
+  it("sends no venue for an online event, and the private joining details", () => {
+    const input = toCreateEventInput({
+      ...draft,
+      venue: "",
+      address: "",
+      format: "online",
+      onlinePlatform: "zoom",
+      onlineJoinUrl: " https://zoom.us/j/123 ",
+      onlineShare: "later",
+    });
+
+    expect(input).not.toHaveProperty("venueName");
+    expect(input).not.toHaveProperty("location");
+    expect(input).toMatchObject({
+      format: "online",
+      onlinePlatform: "zoom",
+      onlineJoinUrl: "https://zoom.us/j/123",
+      onlineAccessReleaseAt: null,
+    });
+  });
+
+  it("keeps the venue for hybrid and leaves online fields out of in-person events", () => {
+    const hybrid = toCreateEventInput({ ...draft, format: "hybrid", onlinePlatform: "google_meet", onlineJoinUrl: "https://meet.google.com/x" });
+    expect(hybrid).toMatchObject({ format: "hybrid", venueName: "Eko Hotel" });
+
+    const inPerson = toCreateEventInput(draft);
+    expect(inPerson.format).toBe("in_person");
+    expect(inPerson).not.toHaveProperty("onlineJoinUrl");
+    expect(inPerson).not.toHaveProperty("admissionMethod");
+  });
 });

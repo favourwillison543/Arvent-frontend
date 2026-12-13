@@ -1,15 +1,13 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
-  createPublicMoment,
   getMoments,
   getPublicMoment,
   type GetMomentsParams,
 } from "@/lib/api/moments";
 import { uploadMomentImage } from "@/lib/api/uploads";
 import { ApiError } from "@/lib/http/errors";
-import type { CreateMomentInput } from "@/lib/types/moment";
 import { demoMoment } from "@/components/moments/data";
 
 
@@ -87,24 +85,4 @@ export async function resolveMomentPhoto(photo: string) {
 
     throw cause;
   }
-}
-
-export function useCreateMoment() {
-  const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: async (input: CreateMomentInput) =>
-      createPublicMoment({
-        ...input,
-        photo: await resolveMomentPhoto(input.photo),
-      }),
-    onSuccess: (moment) => {
-      queryClient.setQueryData(momentKeys.detail(moment.id), moment);
-      void queryClient.invalidateQueries({ queryKey: momentKeys.all });
-    },
-  });
-
-  return {
-    createMoment: mutation.mutateAsync,
-    isCreating: mutation.isPending,
-  };
 }

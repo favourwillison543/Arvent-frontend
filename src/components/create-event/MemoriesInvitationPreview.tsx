@@ -30,7 +30,7 @@ export default function MemoriesInvitationPreview({ draft }: { draft: EventDraft
               {galleryExamples.slice(0, 4).map((src) => <Image key={src} src={src} alt="" width={240} height={240} unoptimized className="aspect-square size-full rounded-field object-cover" />)}
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <p className="ev-muted text-xs">Guests can add up to {draft.memoriesPhotosPerGuest} {draft.memoriesPhotosPerGuest === 1 ? "photo" : "photos"} each · {draft.memoriesPhotoLimit} total shared slots</p>
+              <p className="ev-muted text-xs">Guests can add up to {draft.memoriesPhotosPerGuest} {draft.memoriesPhotosPerGuest === 1 ? "photo" : "photos"} each · {draft.memoriesPhotoLimit ?? 20} total shared slots</p>
               <button type="button" onClick={() => setGalleryOpen(true)} className="ev-chip inline-flex items-center gap-2 !px-4 !py-2.5 !text-sm font-semibold">View all memories <ArrowRight className="size-4" aria-hidden /></button>
             </div>
             <p className="ev-muted mt-2 text-2xs">Guests find this from your invitation and add photos in the shared gallery after publishing.</p>
@@ -44,7 +44,7 @@ export default function MemoriesInvitationPreview({ draft }: { draft: EventDraft
         <div role="dialog" aria-modal="true" aria-labelledby="preview-gallery-title" className="fixed inset-0 z-[60] overflow-y-auto bg-black/75 p-4 backdrop-blur-sm sm:p-8" onMouseDown={(event) => { if (event.target === event.currentTarget) setGalleryOpen(false); }}>
           <section className="mx-auto mt-5 max-w-4xl rounded-sheet border border-border bg-[var(--panel)] p-5 text-[var(--ink)] shadow-2xl sm:mt-10 sm:p-8">
             <div className="flex items-start justify-between gap-4">
-              <div><p className="text-xs font-semibold uppercase tracking-[.16em] opacity-60">Guest gallery preview</p><h2 id="preview-gallery-title" className="mt-1 font-display text-2xl font-bold">{draft.title || "Event"} memories</h2><p className="mt-1 text-sm opacity-70">Everyone adds to the same gallery · {draft.memoriesPhotoLimit} shared photo slots</p></div>
+              <div><p className="text-xs font-semibold uppercase tracking-[.16em] opacity-60">Guest gallery preview</p><h2 id="preview-gallery-title" className="mt-1 font-display text-2xl font-bold">{draft.title || "Event"} memories</h2><p className="mt-1 text-sm opacity-70">Everyone adds to the same gallery · {draft.memoriesPhotoLimit ?? 20} shared photo slots</p></div>
               <button type="button" onClick={() => setGalleryOpen(false)} aria-label="Close gallery preview" className="grid size-10 shrink-0 place-items-center rounded-full border border-current/15 text-xl">×</button>
             </div>
             <div className="mt-6 columns-2 gap-3 sm:columns-3 sm:gap-4">

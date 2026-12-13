@@ -6,12 +6,21 @@ import { useParams, useSearchParams } from "next/navigation";
 import { usePublicEvent } from "@/hooks/usePublicEvent";
 import { useGuest } from "@/hooks/useGuest";
 import { useAuth } from "@/hooks/useAuth";
+import { usePageView } from "@/hooks/usePageView";
 import { useSimilarEvents } from "@/hooks/useSimilarEvents";
 import { usePublicMemories } from "@/hooks/useMemories";
 
 import type { GuestRsvpStatus, SubmitRsvpInput } from "@/lib/types/guest";
 import { getGuestPass } from "@/lib/api/public";
 import { ApiError } from "@/lib/http/errors";
+import { toast } from "sonner";
+
+import JoinOnlineCard from "@/components/online/JoinOnlineCard";
+import { onlineAccess } from "@/lib/api/billing";
+import { TicketCheckout } from "@/components/tickets/TicketCheckout";
+import { TicketMobileBar, TicketPanel } from "@/components/tickets/TicketPanel";
+import { TicketRecovery } from "@/components/tickets/TicketRecovery";
+
 import { describeError } from "@/lib/http/errorMessage";
 import { rememberGuestSlug } from "@/lib/utils/guestSlug";
 import { toRsvpChoice, toRsvpReply } from "@/lib/utils/rsvp";
@@ -37,7 +46,13 @@ import InvitationTiles from "./InvitationTiles";
 import InvitationMemories, { type MemoryPhoto } from "./InvitationMemories";
 import InvitationSimilar from "./InvitationSimilar";
 import InvitationGuestList from "./InvitationGuestList";
-import { RsvpPanel, RsvpMobileBar, RsvpSheet } from "./RsvpPanel";
+import {
+  RsvpPanel,
+  RsvpMobileBar,
+  RsvpSheet,
+  RsvpMobileFooter,
+} from "./RsvpPanel";
+import GuestStatusDock from "./GuestStatusDock";
 import ReminderDialog from "./ReminderDialog";
 import { guestTokenFrom } from "./GuestPass";
 import { GuestPassDialog, type PassFacts } from "./GuestPassDialog";
@@ -74,7 +89,7 @@ export function InvitationPage() {
 
   const { event, isLoading, error } = usePublicEvent(slug);
   const guestQuery = useGuest(guestToken, slug);
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
   // The album card shows the first four photos, so ask for four. `total` in the
   // same response drives the "View all" label - never count on the client.
@@ -90,6 +105,8 @@ export function InvitationPage() {
   const [sending, setSending] = useState(false);
   const [copied, setCopied] = useState(false);
   const [remindOpen, setRemindOpen] = useState(false);
+  const [buyOpen, setBuyOpen] = useState(false);
+  const [ticketRecoverOpen, setTicketRecoverOpen] = useState(false);
   const [recoverOpen, setRecoverOpen] = useState(false);
 
   const photos: MemoryPhoto[] = (memoriesQuery.gallery?.photos ?? []).map(
@@ -105,12 +122,16 @@ export function InvitationPage() {
     memoriesQuery.error instanceof ApiError &&
     memoriesQuery.error.code === "MEMORIES_ACCESS_DENIED";
   const meta = (event ?? null) as PublicMeta;
+  usePageView(
+    slug,
+    !!event && !authLoading,
+    !!(user as { id?: string } | null)?.id &&
+      (user as { id?: string }).id === meta?.organizerId,
+  );
 
   const draft = useMemo(
     () =>
-      event
-        ? eventToDraft(event as Parameters<typeof eventToDraft>[0])
-        : null,
+      event ? eventToDraft(event as Parameters<typeof eventToDraft>[0]) : null,
     [event],
   );
 
@@ -144,6 +165,8 @@ export function InvitationPage() {
     event.rsvpAccess !== "managed" || !!guestToken || guestQuery.hasSession;
   const canRsvp = canJoin && (!guestToken || !!guest);
   const chosen = status ?? toRsvpChoice(guest?.rsvpStatus);
+  // Someone who already replied keeps their options; the API counts their own seat.
+  const full = !!event.seats?.isFull && !guest;
 
   const account = user as {
     id?: string;
@@ -208,7 +231,9 @@ export function InvitationPage() {
   /** The pass link for this device's guest cookie, or "" when the read is refused. */
   const passLink = async () => {
     try {
-      const passToken = guestTokenFrom((await getGuestPass(slug)).passUrl ?? "");
+      const passToken = guestTokenFrom(
+        (await getGuestPass(slug)).passUrl ?? "",
+      );
 
       return passToken
         ? `/pass/${encodeURIComponent(passToken)}?e=${encodeURIComponent(slug)}`
@@ -256,10 +281,15 @@ export function InvitationPage() {
           phone: data.phone,
           rsvpStatus: data.rsvpStatus,
           additionalGuestCount: data.additionalGuestCount,
+          ...(data.attendanceMode
+            ? { attendanceMode: data.attendanceMode }
+            : {}),
         });
 
         // The pass is the receipt for the change, so it opens for them too.
-        setNewPass(guestToken ? invitationWithToken(guestToken) : await passLink());
+        setNewPass(
+          guestToken ? invitationWithToken(guestToken) : await passLink(),
+        );
         setPassFacts(
           facts(
             updated.id,
@@ -296,7 +326,9 @@ export function InvitationPage() {
             response.guest.passReference,
           ),
         );
-        setPassStatus(response.guest.rsvpStatus ?? toRsvpReply(data.rsvpStatus));
+        setPassStatus(
+          response.guest.rsvpStatus ?? toRsvpReply(data.rsvpStatus),
+        );
       }
 
       // Saved. The sheet's job is done: the answer, the confirmation and the
@@ -338,7 +370,8 @@ export function InvitationPage() {
     endTime: draft.endTime,
     location: where,
     description: draft.description,
-    url: typeof window === "undefined" ? "" : window.location.href.split("?")[0],
+    url:
+      typeof window === "undefined" ? "" : window.location.href.split("?")[0],
   };
   const remindWhen = [fmtDate(draft.date), times].filter(Boolean).join(" · ");
 
@@ -349,13 +382,18 @@ export function InvitationPage() {
     guestQuery,
     newPass,
     canRsvp,
+    full,
     chosen,
+    hostName,
     onSelect: (value: string) => {
       setStatus(value);
       setSheetOpen(true);
     },
     onRecover: () => setRecoverOpen(true),
   };
+
+  // Paid events sell tickets instead of taking RSVPs (spec §7).
+  const paid = event.admissionMethod === "paid_tickets";
 
   return (
     <ThemeShell draft={draft}>
@@ -364,7 +402,17 @@ export function InvitationPage() {
       <InvitationSurface
         className="pt-4 lg:pt-6"
         draft={draft}
-        rsvp={<RsvpPanel {...rsvp} />}
+        rsvp={
+          paid ? (
+            <TicketPanel
+              slug={slug}
+              onBuy={() => setBuyOpen(true)}
+              onRecover={() => setTicketRecoverOpen(true)}
+            />
+          ) : (
+            <RsvpPanel {...rsvp} />
+          )
+        }
         intro={<InvitationDescription description={draft.description} />}
         host={<InvitationHost hostName={hostName} />}
         meta={
@@ -383,11 +431,22 @@ export function InvitationPage() {
             venue={draft.venue}
             address={draft.address}
             mapsHref={mapsHref}
+            format={draft.format}
+            platform={draft.onlinePlatform}
           />
         }
         about={<InvitationAbout facts={facts} />}
         extras={
           <>
+            {!paid &&
+              draft.format !== "in_person" &&
+              guest?.rsvpStatus === "going" && (
+                <JoinOnlineCard
+                  queryKey={["online-access", "guest", slug]}
+                  load={() => onlineAccess.guest(slug)}
+                  join={() => onlineAccess.guestJoin(slug)}
+                />
+              )}
             <InvitationGuestList slug={slug} />
             <InvitationMemories
               slug={slug}
@@ -405,8 +464,58 @@ export function InvitationPage() {
         }
       />
 
-      <RsvpMobileBar {...rsvp} />
+      {/* The guest's status as a chat box, bottom-right on every screen size.
+          It only appears once there is an answer to show, opens by itself when
+          the host has asked the guest to reconfirm, and is otherwise a small
+          bubble. An unanswered invitation is answered with the RSVP button. */}
+      <GuestStatusDock
+        guest={guest ?? null}
+        hostName={hostName}
+        busy={guestQuery.isReconfirming || guestQuery.isSettingArrival}
+        onReconfirm={(attending) =>
+          guestQuery.reconfirm(attending).then(
+            () => toast.success(`${hostName} has your answer.`),
+            (cause: unknown) =>
+              toast.error(
+                describeError(
+                  cause,
+                  "We couldn’t send your answer. Please try again.",
+                ),
+              ),
+          )
+        }
+        onArrival={(status) =>
+          guestQuery.setArrival(status).then(
+            () =>
+              toast.success(
+                status
+                  ? `${hostName} can see your update.`
+                  : "Your update was cleared.",
+              ),
+            (cause: unknown) =>
+              toast.error(
+                describeError(
+                  cause,
+                  "We couldn’t send your update. Please try again.",
+                ),
+              ),
+          )
+        }
+        passLink={newPass}
+      />
 
+      {paid ? (
+        <TicketMobileBar slug={slug} onBuy={() => setBuyOpen(true)} />
+      ) : (
+        <RsvpMobileBar {...rsvp} />
+      )}
+      {buyOpen && (
+        <TicketCheckout slug={slug} onClose={() => setBuyOpen(false)} />
+      )}
+      {ticketRecoverOpen && (
+        <TicketRecovery onClose={() => setTicketRecoverOpen(false)} />
+      )}
+      <RsvpMobileFooter />
       <ReminderDialog
         open={remindOpen}
         onClose={() => setRemindOpen(false)}
@@ -418,12 +527,14 @@ export function InvitationPage() {
         open={sheetOpen}
         status={chosen}
         rsvpAccess={event.rsvpAccess}
+        full={full}
         draft={draft}
         name={guest?.name ?? (isAuthenticated ? displayName : "")}
         email={guest?.email ?? ""}
         phone={guest?.phone ?? ""}
         additionalGuests={guest?.additionalGuestCount ?? 0}
         maxAdditionalGuests={maxExtra}
+        attendanceMode={guest?.attendanceMode ?? undefined}
         disabled={sending}
         error={formError}
         onSelect={(value) => {
@@ -455,6 +566,7 @@ export function InvitationPage() {
         link={newPass}
         status={passStatus}
         pass={passFacts}
+        passStyle={event.passStyle}
         onClose={() => setPassOpen(false)}
       />
     </ThemeShell>

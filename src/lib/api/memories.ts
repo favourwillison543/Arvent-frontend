@@ -147,7 +147,7 @@ export async function getPublicMemories(
 
 /**
  * `POST /public/events/{slug}/memories` — multipart, so the browser reports the
- * bytes it has actually sent. A 20 MB photo over a phone connection takes long
+ * bytes it has actually sent. A 2 MB photo over a phone connection takes long
  * enough that the gallery needs that number instead of a spinner.
  *
  * `event.total` is the browser's own measurement of the multipart body; when it

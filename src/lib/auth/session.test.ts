@@ -1,18 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { parseSetCookie, verifySession } from "@/lib/auth/session";
+import { renewSession, verifySession } from "@/lib/auth/session";
 
 /**
- * The shapes below mirror what the live API actually answered on 17 Nov 2026:
- * `/auth/me` rejects an expired access cookie with a 401 that carries **no**
- * `Set-Cookie`, while `/auth/refresh` rotates the pair in `Set-Cookie` headers.
- * The bug this file guards against is the old session check treating that 401
- * as "signed out" and bouncing a returning organizer to the login form while
- * their refresh token was still perfectly good.
+ * `/auth/me` answers for the access cookie alone; `/auth/refresh` rotates the
+ * pair in `Set-Cookie` headers. A refresh token works once, and replaying an old
+ * one ends the session, so how the new pair is handed on matters.
  */
 
 const API = "https://api.test";
-const COOKIE = "access_token=old; refresh_token=keep";
+const COOKIE = "arvent_at=old; arvent_rt=keep";
 
 function reply(status: number, cookies: string[] = []) {
   return new Response(status === 204 ? null : JSON.stringify({ status }), {
@@ -61,32 +58,13 @@ describe("verifySession", () => {
     );
   });
 
-  it("renews an expired access cookie and hands the new pair back", async () => {
-    const fetchMock = stubFetch(
-      reply(401),
-      reply(200, [
-        "access_token=new; Path=/; HttpOnly; SameSite=Lax; Max-Age=2700",
-        "refresh_token=rotated; Path=/; HttpOnly; SameSite=Lax; Max-Age=1209600",
-      ]),
-    );
-
-    const check = await verifySession(COOKIE);
-
-    expect(check.verdict).toBe("authenticated");
-    expect(check.setCookies).toHaveLength(2);
-    expect(fetchMock).toHaveBeenLastCalledWith(
-      `${API}/auth/refresh`,
-      expect.objectContaining({ method: "POST" }),
-    );
-  });
-
-  it("expires both cookies only when the API rejects the pair", async () => {
-    stubFetch(reply(401), reply(401));
+  it("never spends a refresh token on a rejected access cookie", async () => {
+    const fetchMock = stubFetch(reply(401));
 
     await expect(verifySession(COOKIE)).resolves.toEqual({
       verdict: "unauthenticated",
-      clearCookies: ["access_token", "refresh_token"],
     });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("retries a server fault before giving up", async () => {
@@ -105,17 +83,6 @@ describe("verifySession", () => {
     const check = await verifySession(COOKIE);
 
     expect(check.verdict).toBe("unreachable");
-    expect(check.clearCookies).toBeUndefined();
-  });
-
-  it("treats an unreachable refresh as a blip, not a sign-out", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    stubFetch(reply(401), reply(503));
-
-    const check = await verifySession(COOKIE);
-
-    expect(check.verdict).toBe("unreachable");
-    expect(check.clearCookies).toBeUndefined();
   });
 
   it("does not call the API without a cookie", async () => {
@@ -128,36 +95,56 @@ describe("verifySession", () => {
   });
 });
 
-describe("parseSetCookie", () => {
-  it("keeps the attributes that make a session cookie a session cookie", () => {
-    expect(
-      parseSetCookie(
-        "access_token=abc.def; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2700",
-      ),
-    ).toEqual({
-      name: "access_token",
-      value: "abc.def",
-      options: {
-        path: "/",
-        httpOnly: true,
-        secure: true,
-        sameSite: "lax",
-        maxAge: 2700,
-      },
+describe("renewSession", () => {
+  it("hands the new cookies back exactly as the API wrote them", async () => {
+    const lines = [
+      "arvent_at=new; Path=/; HttpOnly; Secure; SameSite=None; Partitioned",
+      "arvent_rt=rotated; Path=/auth; HttpOnly; Secure; SameSite=None; Partitioned",
+    ];
+    const fetchMock = stubFetch(reply(200, lines));
+
+    await expect(renewSession("keep", new Headers({ "user-agent": "Test Browser" }))).resolves.toEqual({
+      verdict: "authenticated",
+      setCookies: lines,
     });
-  });
-
-  it("reads an absolute Expires", () => {
-    const cookie = parseSetCookie(
-      "refresh_token=x; Expires=Wed, 09 Jun 2027 10:18:14 GMT; Path=/",
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API}/auth/refresh`,
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({
+          cookie: "arvent_rt=keep",
+          "user-agent": "Test Browser",
+        }),
+      }),
     );
-
-    expect(cookie?.options.expires?.toISOString()).toBe("2027-06-09T10:18:14.000Z");
   });
 
-  it("ignores lines that are not cookies", () => {
-    expect(parseSetCookie("nope")).toBeNull();
-    expect(parseSetCookie("=value; Path=/")).toBeNull();
-    expect(parseSetCookie("")).toBeNull();
+  it("shares one rotation between tabs opened together", async () => {
+    const fetchMock = stubFetch(reply(200, ["arvent_at=new; Path=/"]));
+
+    const [first, second] = await Promise.all([
+      renewSession("shared"),
+      renewSession("shared"),
+    ]);
+
+    expect(first).toEqual(second);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("is signed out when the API refuses the token, or there is none", async () => {
+    const fetchMock = stubFetch(reply(401));
+
+    expect((await renewSession("expired")).verdict).toBe("unauthenticated");
+    expect((await renewSession(undefined)).verdict).toBe("unauthenticated");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([429, 503])("treats a %i as a blip, not a sign-out", async (status) => {
+    stubFetch(reply(status));
+
+    await expect(renewSession("keep")).resolves.toEqual({
+      verdict: "unreachable",
+      setCookies: [],
+    });
   });
 });

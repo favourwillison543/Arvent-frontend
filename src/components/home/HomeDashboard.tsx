@@ -24,7 +24,6 @@ import {
   MomentsEmptyState,
 } from "./DashboardSections";
 import SignedOutHome from "./SignedOutHome";
-import { NotificationBell } from "./NotificationBell";
 
 type Filter = "upcoming" | "hosting" | "attended";
 
@@ -136,11 +135,6 @@ function Dashboard({ user }: { user: User }) {
         width="wide"
         className="relative z-10"
         title={`Welcome to Arvent, ${firstName(user.name)}!`}
-        actions={
-          <span className="lg:hidden">
-            <NotificationBell />
-          </span>
-        }
         description={
           counts.upcoming === 1
             ? "You have 1 upcoming event."
@@ -219,7 +213,8 @@ function Dashboard({ user }: { user: User }) {
           )}
         </ul>
 
-        {/* Phones have no sidebar rail, so the Archived tab is linked here. */}
+        {/* The bottom bar carries Archived on a phone now; this stays as the
+            second way in, in words, for anyone who never learned the icons. */}
         <p className="mt-4 text-sm text-muted-foreground lg:hidden">
           Looking for an event that has ended?{" "}
           <Link href="/archived" className="font-semibold text-foreground underline underline-offset-4">

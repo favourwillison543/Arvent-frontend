@@ -4,12 +4,17 @@ import { useState } from "react";
 
 import Button from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import Select from "@/components/ui/Select";
+import { themes } from "@/components/create-event/themes";
 import GuestSettings from "@/components/create-event/GuestSettings";
 import type { EventDraft, Update } from "@/components/create-event/draft";
 import { useEvent } from "@/hooks/useEvent";
 import { describeError } from "@/lib/http/errorMessage";
 import type { UpdateEventInput } from "@/lib/types/event";
 import { useDashboard } from "./ui";
+
+/** Themes a pass can wear: the invitation catalogue, without the Moments cards. */
+const PASS_THEMES = themes.filter((theme) => !theme.id.startsWith("moment-"));
 
 /** Only the settings that changed, in the API's names (PATCH /events/:id). */
 function changes(before: EventDraft, after: EventDraft): UpdateEventInput {
@@ -36,11 +41,20 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const { id, event, retry } = useDashboard();
   const { updateEvent, isUpdating } = useEvent(id);
   const [draft, setDraft] = useState<EventDraft>(event.draft);
+  const savedPassTheme = event.passStyle?.themeId ?? "";
+  const [passTheme, setPassTheme] = useState(savedPassTheme);
   const [error, setError] = useState("");
   const readOnly = !!event.archivedAt;
 
   const update: Update = (key, value) => setDraft((d) => ({ ...d, [key]: value }));
   const patch = changes(event.draft, draft);
+  if (passTheme !== savedPassTheme) {
+    const theme = PASS_THEMES.find((t) => t.id === passTheme);
+    // Change the theme only; the rest of the ticket look (font, accent, note…) stays.
+    const { themeId: _t, mode: _m, ...rest } = event.passStyle ?? {};
+    const next = theme ? { ...rest, themeId: theme.id, mode: theme.mode } : rest;
+    patch.passStyle = Object.keys(next).length ? next : null;
+  }
   const dirty = Object.keys(patch).length > 0;
 
   const save = async () => {
@@ -63,6 +77,22 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       ) : null}
       <fieldset disabled={readOnly || isUpdating} className="min-w-0">
         <GuestSettings draft={draft} update={update} />
+
+        <div className="mt-6 border-t border-border pt-5">
+          <Select
+            label="Guest pass look"
+            hint="Used on guest passes and the door list. Match invitation follows your event theme."
+            value={passTheme}
+            onChange={(e) => setPassTheme(e.target.value)}
+          >
+            <option value="">Match invitation</option>
+            {PASS_THEMES.map((theme) => (
+              <option key={theme.id} value={theme.id}>
+                {theme.name}
+              </option>
+            ))}
+          </Select>
+        </div>
       </fieldset>
       {error && (
         <p role="alert" className="mt-4 text-sm text-destructive">

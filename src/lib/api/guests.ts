@@ -47,8 +47,6 @@ export type AddGuestInput = {
   seatLimit?: number | null;
   /** ≤1000 characters. Private organiser note. */
   note?: string | null;
-  /** Admit past `capacity` on purpose. */
-  overrideCapacity?: boolean;
 };
 
 /** `UpdateGuestDto`: the same keys, all optional. */

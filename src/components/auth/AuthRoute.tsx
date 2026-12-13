@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { safeReturnTo } from "@/lib/utils/returnTo";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 
-import { useAuthDialog } from "./AuthDialog";
+import { useAuthDialog, type AuthMode } from "./AuthDialog";
 
 /**
  * `/login` and `/register` are addresses, not pages.
@@ -22,7 +22,7 @@ import { useAuthDialog } from "./AuthDialog";
  * a close — `AuthForm` sends the visitor to `returnTo`, which is the workspace
  * when the address was opened cold.
  */
-export function AuthRoute({ mode }: { mode: "login" | "register" }) {
+export function AuthRoute({ mode }: { mode: AuthMode }) {
   const router = useRouter();
   const { openAuth, isOpen } = useAuthDialog();
   const { isAuthenticated } = useAuth();

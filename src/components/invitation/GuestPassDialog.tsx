@@ -2,7 +2,9 @@
 
 import { ArrowLeft, CircleCheck, Ticket } from "lucide-react";
 
+import type { PassStyle } from "@/lib/types/event";
 import type { GuestRsvpStatus } from "@/lib/types/guest";
+import { themes, themeStyle } from "@/components/create-event/themes";
 import Button from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import GuestPassSheet from "@/components/guest-pass/GuestPassSheet";
@@ -38,6 +40,7 @@ export function GuestPassDialog({
   link,
   status,
   pass,
+  passStyle,
   onClose,
 }: {
   open: boolean;
@@ -46,11 +49,16 @@ export function GuestPassDialog({
   status?: GuestRsvpStatus | null;
   /** `null` until the API has answered with the guest's own record. */
   pass: PassFacts | null;
+  /** The organizer's own pass look; omitted = the invitation's theme. */
+  passStyle?: PassStyle | null;
   onClose: () => void;
 }) {
   if (!open) return null;
 
   const href = passHref(link);
+  /* The dialog sits on the invitation, which already paints the event theme.
+     Only a pass look the organizer chose needs its own themed scope. */
+  const custom = themes.find((theme) => theme.id === passStyle?.themeId);
 
   return (
     <div
@@ -100,7 +108,11 @@ export function GuestPassDialog({
         </p>
 
         {pass && (
-          <div className="mt-4">
+          <div
+            className={custom ? "ev mt-4 rounded-[var(--ev-r-md)]" : "mt-4"}
+            data-mode={custom?.mode}
+            style={custom ? themeStyle(custom) : undefined}
+          >
             <GuestPassSheet
               eventName={pass.eventName}
               guestName={pass.guestName}
@@ -112,6 +124,7 @@ export function GuestPassDialog({
               guestId={pass.guestId}
               reference={pass.reference}
               partyOf={pass.partyOf}
+              style={passStyle}
             />
           </div>
         )}

@@ -25,6 +25,8 @@ import { Glyph, Pager } from "./DashboardKit";
 import { EdgeSheet } from "@/components/ui/Modal";
 import UpdatesPage from "./UpdatesPage";
 import { useDeleteEvent, useDuplicateEvent } from "@/hooks/useEvents";
+import { describeError } from "@/lib/http/errorMessage";
+import { toast } from "sonner";
 
 
 type Panel = "guests" | "invite" | "more" | "updates" | "settings" | null;
@@ -59,7 +61,9 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { event } = useDashboard();
   const [panel, setPanel] = useState<Panel>(null);
-  const going = computeStats(event.guests, event.draft.capacity).going;
+  // People, not RSVP records: the same number the overview shows (Ada + 1 = 2).
+  const going =
+    event.stats?.expectedAttendees ?? computeStats(event.guests, event.draft.capacity).headcount;
   const value = useMemo(() => ({ open: setPanel }), []);
 const editEvent = () => {
   router.push(`/create?editId=${encodeURIComponent(event.id)}`);
@@ -230,8 +234,10 @@ function MoreMenu({ onClose, onEdit }: { onClose: () => void; onEdit: () => void
     try {
       const copy = await duplicateEvent(id);
       router.push(`/events/${copy.id}`);
-    } catch {
-      window.alert("We couldn’t duplicate this event. Please try again.");
+    } catch (cause) {
+      toast.error(
+        describeError(cause, "We couldn’t duplicate this event. Please try again."),
+      );
     }
   };
   const remove = async () => {

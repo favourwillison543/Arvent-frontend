@@ -1,6 +1,7 @@
 /* The event draft: the single shape every create, preview and edit screen mutates. */
 
-import type { EventType } from "@/lib/types/event";
+import type { EventFormat, EventType, OnlinePlatform } from "@/lib/types/event";
+import type { TicketTypeInput } from "@/lib/api/billing";
 export type EventDraft = {
   memoriesEnabled: boolean | undefined;
   memoriesAccess: "public" | "invitees" | undefined;
@@ -14,6 +15,8 @@ export type EventDraft = {
   startTime: string; // HH:mm
   endTime: string;
   host: string;
+  /** In person, online or both (spec §2). Independent of free or paid. */
+  format: EventFormat;
   venue: string;
   address: string;
   /** City for the Discover filter; "" = let the API infer it from the address. */
@@ -24,7 +27,7 @@ export type EventDraft = {
   themeId: string;
   effectId: string;
   visibility: "public" | "private";
-  capacity: string; // "" = unlimited
+  capacity: string; // "" = the 30 included seats
   showGuestList: boolean;
   plusOnes: number;
   requireApproval: boolean;
@@ -37,7 +40,34 @@ export type EventDraft = {
   rsvpNo: string;
   background?: string;
 themeImage?: string;
+  /** New events only: sell paid tickets instead of free RSVP. */
+  paidTickets?: boolean;
+  /** Online and hybrid only. The link, passcode and notes are private. */
+  onlinePlatform: OnlinePlatform | "";
+  onlineJoinUrl: string;
+  onlineJoinInstructions: string;
+  onlineJoinPassword: string;
+  /** Show the joining details to going guests now, or hold them back. */
+  onlineShare: "now" | "later";
+  /** When they were released, if they already were (kept on save). */
+  onlineReleasedAt?: string;
+  /** Paid events: ticket types to create with the event (sent after it exists). */
+  ticketTypes?: TicketTypeInput[];
+  /** Editing only: seats already covered (30 included + any bought). Display, never sent. */
+  seatsPaidFor?: number;
 };
+
+
+export const onlinePlatforms: [OnlinePlatform, string][] = [
+  ["zoom", "Zoom"],
+  ["google_meet", "Google Meet"],
+  ["microsoft_teams", "Microsoft Teams"],
+  ["youtube_live", "YouTube Live"],
+  ["custom", "Other link"],
+];
+
+export const platformName = (id?: string | null) =>
+  onlinePlatforms.find(([value]) => value === id)?.[1] ?? "Online";
 
 export type Update = <K extends keyof EventDraft>(
   key: K,
@@ -45,7 +75,7 @@ export type Update = <K extends keyof EventDraft>(
 ) => void;
 
 export type Errors = Partial<
-  Record<"title" | "date" | "venue" | "description" | "capacity", string>
+  Record<"title" | "date" | "venue" | "description" | "capacity" | "onlinePlatform" | "onlineJoinUrl", string>
 >;
 
 export const defaultDraft: EventDraft = {
@@ -56,6 +86,7 @@ export const defaultDraft: EventDraft = {
   startTime: "18:00",
   endTime: "",
   host: "",
+  format: "in_person",
   venue: "",
   address: "",
   city: "",
@@ -82,5 +113,10 @@ export const defaultDraft: EventDraft = {
   memoriesAccess: undefined,
   memoriesStorageLimitBytes: undefined,
   memoriesPhotoLimit: undefined,
-  memoriesPhotosPerGuest: undefined
+  memoriesPhotosPerGuest: undefined,
+  onlinePlatform: "",
+  onlineJoinUrl: "",
+  onlineJoinInstructions: "",
+  onlineJoinPassword: "",
+  onlineShare: "later",
 };

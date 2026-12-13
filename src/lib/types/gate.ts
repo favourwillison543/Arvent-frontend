@@ -1,3 +1,5 @@
+import type { PassStyle } from "./event";
+
 /** What a gate link may do (PRD §9). `permissions` is required on creation. */
 export type GatePermission = "check_in" | "walk_in" | "override_capacity";
 
@@ -73,6 +75,8 @@ export type GateSession = {
     venueName?: string;
     location?: string;
     capacity?: number | null;
+    eventColors?: Record<string, string> | null;
+    passStyle?: PassStyle | null;
   } | null;
 };
 
@@ -99,8 +103,14 @@ export type GateListResponse = {
   items: GateGuestRow[];
   nextCursor: string | null;
   summary?: GateListSummary;
-  /** Older deployments sent the event with the list. */
-  event?: { id: string; name: string } | null;
+  /** The event's name and design, so the door list is drawn in its theme. */
+  event?: {
+    id: string;
+    name: string;
+    slug?: string;
+    eventColors?: Record<string, string> | null;
+    passStyle?: PassStyle | null;
+  } | null;
   /** Older deployments sent the counts under `attendance`. */
   attendance?: { expected: number; checkedIn: number } | null;
 };
@@ -115,8 +125,6 @@ export type CheckInInput = {
   seats?: number;
   /** Admit somebody who is not "going" (maybe / waitlisted / pending). */
   admit?: boolean;
-  /** Exceed capacity on purpose (organiser, or gate with `override_capacity`). */
-  overrideCapacity?: boolean;
 };
 
 /** `WalkInDto`: no email required. `seats` includes the walk-in themselves. */
@@ -126,5 +134,4 @@ export type WalkInInput = {
   /** 1–51 people arriving together. */
   seats: number;
   email?: string;
-  overrideCapacity?: boolean;
 };

@@ -15,7 +15,7 @@ import { describeError } from "@/lib/http/errorMessage";
 function hrefFor(item: InboxItem) {
   if (!item.eventId) return null;
   if (item.kind === "event_archived") return "/archived";
-  if (item.kind === "plan_limit_reached") return `/events/${item.eventId}`;
+  if (item.kind === "plan_limit_reached" || item.kind === "payment_dispute") return `/events/${item.eventId}`;
 
   return `/events/${item.eventId}/guests`;
 }

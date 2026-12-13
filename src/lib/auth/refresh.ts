@@ -11,7 +11,7 @@ import { COOKIE_TRANSPORT } from "@/lib/http/transport";
  * who leaves a tab open will have three hooks, a poll, and a mutation all get
  * `401 UNAUTHENTICATED` within the same second. Refreshing per failure would
  * race four rotations of the same refresh token against each other — the API
- * rate-limits `/auth/refresh` to 60 requests — and the losers would rotate the
+ * rate-limits `/auth/refresh` per session — and the losers would rotate the
  * winner's token out from under it and sign the organiser out.
  *
  * So: whoever gets there first starts the request; everyone else awaits that

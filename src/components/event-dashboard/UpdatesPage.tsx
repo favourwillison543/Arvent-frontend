@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { useEventUpdates } from "@/hooks/useEventUpdates";
 import type { EventUpdate } from "@/lib/types/update";
+import GuestEmailStatus from "./GuestEmailStatus";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
 import Button from "@/components/ui/Button";
@@ -178,6 +179,9 @@ export default function UpdatesPage({ onClose }: { onClose?: () => void }) {
         </form>
       </section>
       <section>
+        <div className="mb-6">
+          <GuestEmailStatus eventId={eventId} />
+        </div>
         <SectionHeader title="Recent updates" />
         {isLoading ? (
           <SkeletonRows count={3} className="mt-4" />

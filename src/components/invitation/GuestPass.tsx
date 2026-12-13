@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CircleCheck, Ticket } from "lucide-react";
 
 import type { GuestRsvpStatus } from "@/lib/types/guest";
+import { siteLink } from "@/lib/site";
 
 /**
  * The token inside a guest link.
@@ -120,10 +121,16 @@ export function GuestPass({
 }) {
   const [copied, setCopied] = useState(false);
   const href = passHref(link);
+  /*
+   * `link` may be the API's own `manageUrl`, built from a host only the machine
+   * that built it can reach. The invitation is served from here, so the guest
+   * is sent — and handed a link — on this address.
+   */
+  const invitation = siteLink(link) || link;
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(invitation);
       setCopied(true);
     } catch {
       setCopied(false);
@@ -163,7 +170,7 @@ export function GuestPass({
         )}
 
         <a
-          href={link}
+          href={invitation}
           className="inline-flex h-11 items-center rounded-full border px-4 text-sm font-semibold"
           style={{ borderColor: "var(--line)", color: "var(--ink)" }}
         >

@@ -9,7 +9,10 @@ export type GuestSource =
   | "link"
   | "import"
   | "organizer"
-  | "walk_in";
+  | "walk_in"
+  | "rsvp"
+  /** Paid-ticket holder: managed by the order, read-only in the guest list. */
+  | "ticket";
 
 export type ReconfirmationStatus =
   | "not_asked"
@@ -44,6 +47,8 @@ export type Guest = {
   /** `null` = invited, no response yet. */
   rsvpStatus: GuestRsvpStatus | null;
   additionalGuestCount: number;
+  /** In person or online (hybrid events let the guest choose). */
+  attendanceMode?: AttendanceMode | null;
   /** The ceiling this person may bring. */
   seatLimit: number;
   /** 1 + additionalGuestCount. */
@@ -100,6 +105,8 @@ export type SubmitRsvpInput = {
   rsvpStatus: "going" | "maybe" | "not_going";
   /** Only valid for "going"; at most the event's `maxAdditionalGuests`. */
   additionalGuestCount?: number;
+  /** Hybrid events only: how this guest will attend. */
+  attendanceMode?: AttendanceMode;
   /** The consent checkbox. Must be `true`. */
   consent: boolean;
   /** "Email me updates and reminders about this event". */
@@ -110,9 +117,12 @@ export type SubmitRsvpInput = {
  * `UpdateOwnRsvpDto`. No `email`: the guest is already identified by their session
  * or link, so the API does not take the address again.
  */
+export type AttendanceMode = "in_person" | "online";
+
 export type UpdateRsvpInput = {
   rsvpStatus?: "going" | "maybe" | "not_going";
   additionalGuestCount?: number;
+  attendanceMode?: AttendanceMode;
   name?: string;
   phone?: string | null;
 };

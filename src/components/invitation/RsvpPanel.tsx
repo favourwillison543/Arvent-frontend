@@ -1,13 +1,11 @@
 "use client";
 
 import type { useGuest } from "@/hooks/useGuest";
-import type { SubmitRsvpInput } from "@/lib/types/guest";
+import type { AttendanceMode, SubmitRsvpInput } from "@/lib/types/guest";
 import { toRsvpChoice } from "@/lib/utils/rsvp";
 import { Icon } from "@/components/ui/Icon";
 import type { EventDraft } from "@/components/create-event/draft";
 import RsvpCircles from "@/components/create-event/RsvpCircles";
-import { RSVPStatus } from "./RSVPStatus";
-import { GuestPass } from "./GuestPass";
 import { ThemedRsvpForm } from "./ThemedRsvpForm";
 import { RsvpActions, RsvpBar, RsvpPrompt, rsvpPrompt } from "./RsvpBlock";
 
@@ -18,18 +16,19 @@ type PanelProps = {
   guestQuery: ReturnType<typeof useGuest>;
   newPass: string;
   canRsvp: boolean;
+  /** No seats left and this guest has no RSVP yet: they can only say they can't come. */
+  full?: boolean;
   chosen: string | null;
   onSelect: (value: string) => void;
   /** Opens "Access my guest pass" (new device recovery). */
   onRecover?: () => void;
+  hostName?: string;
 };
 
 function Notices({
   guestQuery,
   guestToken,
 }: Pick<PanelProps, "guestQuery" | "guestToken">) {
-  const guest = guestQuery.guest;
-
   return (
     <>
       {guestQuery.isLoading && guestToken && (
@@ -43,17 +42,6 @@ function Notices({
           This personal RSVP link is invalid or expired.
         </p>
       )}
-
-      {guest && (
-        <div className="mb-2">
-          <RSVPStatus
-            guest={guest}
-            busy={guestQuery.isReconfirming || guestQuery.isSettingArrival}
-            onReconfirm={(attending) => guestQuery.reconfirm(attending)}
-            onArrival={(status) => guestQuery.setArrival(status)}
-          />
-        </div>
-      )}
     </>
   );
 }
@@ -61,20 +49,58 @@ function Notices({
 const LOCKED =
   "This event uses a personal guest list. Open the invitation link sent to you to RSVP.";
 
+/** The API's own words for EVENT_FULL, so the page and a refused RSVP say the same thing. */
+export const EVENT_FULL =
+  "This event has reached its guest capacity and RSVPs are closed.";
+
+function FullNotice({ onSelect }: Pick<PanelProps, "onSelect">) {
+  return (
+    <p className="ev-muted text-center text-sm">
+      {EVENT_FULL}{" "}
+      <button
+        type="button"
+        onClick={() => onSelect("declined")}
+        className="font-semibold underline underline-offset-2"
+      >
+        Tell the host you can’t come
+      </button>
+    </p>
+  );
+}
+
+function RecoverLink({ onRecover }: { onRecover: () => void }) {
+  return (
+    <p className="ev-muted text-center text-xs">
+      Already replied on another device?{" "}
+      <button
+        type="button"
+        onClick={onRecover}
+        className="font-semibold underline underline-offset-2"
+      >
+        Access my guest pass
+      </button>
+    </p>
+  );
+}
+
+/*
+ * No card: the RSVP button sits straight under the poster on the event's own
+ * canvas. The guest's status, reconfirmation, arrival update and pass live in
+ * the floating chat box (`GuestStatusDock`), not here.
+ */
 export function RsvpPanel(props: PanelProps) {
-  const { draft, rsvpAccess, newPass, canRsvp, chosen, onSelect, guestQuery } = props;
+  const { draft, rsvpAccess, canRsvp, full, chosen, onSelect } = props;
 
   return (
     <div>
       <Notices {...props} />
 
-      {canRsvp ? (
+      {canRsvp && full ? (
+        <FullNotice onSelect={onSelect} />
+      ) : canRsvp ? (
         <>
           <RsvpPrompt rsvpAccess={rsvpAccess} />
 
-          {/* The same `RSVP | Interested` control the phone bar carries, a size
-              up: the invitation makes one offer on both screens, and the sheet
-              under it is where a decline and its name are collected. */}
           <RsvpActions
             draft={draft}
             size="lg"
@@ -86,54 +112,49 @@ export function RsvpPanel(props: PanelProps) {
         <p className="ev-muted text-center text-sm">{LOCKED}</p>
       )}
 
-      {/* The pass sits under the answers rather than replacing them: a guest who
-          has just replied still has to be able to change their mind, and a guest
-          who arrived on their own link can reach the pass without re-RSVPing. */}
-      {newPass && (
-        <GuestPass
-          link={newPass}
-          status={guestQuery.guest?.rsvpStatus ?? undefined}
-        />
-      )}
-
-      {/* A guest on a new phone or browser has no session here yet: their pass
-          reference and an emailed code bring their RSVP back. */}
-      {!guestQuery.guest && props.onRecover && (
-        <p className="ev-muted mt-3 text-center text-xs">
-          Already replied on another device?{" "}
-          <button
-            type="button"
-            onClick={props.onRecover}
-            className="font-semibold underline underline-offset-2"
-          >
-            Access my guest pass
-          </button>
-        </p>
+      {!props.guestQuery.guest && props.onRecover && (
+        <div className="mt-3">
+          <RecoverLink onRecover={props.onRecover} />
+        </div>
       )}
     </div>
   );
 }
 
 /**
- * The phone bar's contents: nothing but the two answers — `RSVP | Interested`,
- * one row on one plate.
- *
- * The caption, the guest's status chip and the pass link are not repeated here:
- * the inline RSVP card above draws all three (`RsvpPanel`), and stacking them
- * into a pill made the bar as tall as a card again. A guest who needs the words
- * reads them in the card; the bar is the thumb's shortcut to the answer.
+ * The phone bar: the original `RsvpBar` plate (same colours as before) with the
+ * two answers. The recover link sits under them for a guest with no session.
  */
 export function RsvpMobileBar(props: PanelProps) {
-  const { draft, canRsvp, chosen, onSelect } = props;
+  const { draft, canRsvp, full, chosen, onSelect } = props;
+  const showRecover = !props.guestQuery.guest && !!props.onRecover;
 
   return (
-    <RsvpBar>
-      {canRsvp ? (
+    <RsvpBar stacked={canRsvp && full}>
+      {canRsvp && full ? (
+        <FullNotice onSelect={onSelect} />
+      ) : canRsvp ? (
         <RsvpActions draft={draft} chosen={chosen} onSelect={onSelect} />
       ) : (
         <p className="ev-muted px-3 py-2 text-center text-xs">{LOCKED}</p>
       )}
+
+      {showRecover && (
+        <div className={canRsvp && full ? undefined : "px-2 pb-1 pt-2"}>
+          <RecoverLink onRecover={props.onRecover!} />
+        </div>
+      )}
     </RsvpBar>
+  );
+}
+
+/** Phone-only spacer so the fixed bar never covers the last lines of the page. */
+export function RsvpMobileFooter() {
+  return (
+    <div
+      aria-hidden
+      className="h-[calc(8rem+env(safe-area-inset-bottom))] lg:hidden"
+    />
   );
 }
 
@@ -142,12 +163,15 @@ type SheetProps = {
   /** The answer in the invitation's words (`going` | `maybe` | `declined`). */
   status: string | null;
   rsvpAccess: string;
+  full?: boolean;
   draft: EventDraft;
   name: string;
   email: string;
   phone: string;
   additionalGuests: number;
   maxAdditionalGuests: number;
+  /** The guest's saved answer on a hybrid event. */
+  attendanceMode?: AttendanceMode;
   disabled: boolean;
   error: string;
   onSelect: (value: string) => void;
@@ -159,12 +183,14 @@ export function RsvpSheet({
   open,
   status,
   rsvpAccess,
+  full = false,
   draft,
   name,
   email,
   phone,
   additionalGuests,
   maxAdditionalGuests,
+  attendanceMode,
   disabled,
   error,
   onSelect,
@@ -173,20 +199,8 @@ export function RsvpSheet({
 }: SheetProps) {
   if (!open) return null;
 
-  const choice = toRsvpChoice(status) ?? "going";
+  const choice = full ? "declined" : (toRsvpChoice(status) ?? "going");
 
-  /*
-   * One card, not a form: the answer first (drawn with the icons the host chose
-   * for this event), then the least a host needs to reach the guest. No brand
-   * colour anywhere — the chosen answer is the theme's own ink, and the submit
-   * is the app's solid button, so the sheet feels like the rest of Arvent even
-   * though it sits on somebody's decorated canvas.
-   *
-   * The phone layout is a sheet, not a page: it sits above the tab bar (the
-   * overlay is `z-50` and the themed page no longer caps its dialogs), the body
-   * is the one scroller, and the last button keeps clear of the home indicator
-   * so "Send my RSVP" is never half under the dock.
-   */
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center"
@@ -220,8 +234,6 @@ export function RsvpSheet({
             </button>
           </div>
 
-          {/* The same three answers as the invitation, in the host's icon set.
-              Tight on a phone so the reply card below it starts above the fold. */}
           <div
             className="mt-3 rounded-field border p-2.5 sm:mt-4 sm:p-3"
             style={{
@@ -229,7 +241,13 @@ export function RsvpSheet({
               background: "var(--ev-surface)",
             }}
           >
-            <RsvpCircles draft={draft} chosen={choice} onSelect={onSelect} />
+            {full ? (
+              <p className="ev-muted text-center text-sm">
+                {EVENT_FULL} You can still tell the host you can’t come.
+              </p>
+            ) : (
+              <RsvpCircles draft={draft} chosen={choice} onSelect={onSelect} />
+            )}
           </div>
 
           <ThemedRsvpForm
@@ -239,6 +257,8 @@ export function RsvpSheet({
             initialPhone={phone}
             initialAdditionalGuests={additionalGuests}
             maxAdditionalGuests={maxAdditionalGuests}
+            hybrid={draft.format === "hybrid"}
+            initialAttendance={attendanceMode}
             disabled={disabled}
             error={error}
             onSubmit={onSubmit}

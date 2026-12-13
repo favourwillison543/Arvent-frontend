@@ -25,6 +25,20 @@ import { DIALOG_SCRIM } from "@/components/ui/Modal";
  * opens. Loading it on demand keeps the landing page's first paint free of
  * react-hook-form.
  */
+const FORM_LOADING = () => (
+  <div className="grid min-h-40 place-items-center">
+    <Spinner label="Loading the form" />
+  </div>
+);
+const ForgotPasswordForm = dynamic(() => import("./ForgotPasswordForm"), {
+  ssr: false,
+  loading: FORM_LOADING,
+});
+const ResetPasswordForm = dynamic(() => import("./ResetPasswordForm"), {
+  ssr: false,
+  loading: FORM_LOADING,
+});
+
 const AuthForm = dynamic(() => import("./AuthForm"), {
   ssr: false,
   loading: () => (
@@ -34,7 +48,15 @@ const AuthForm = dynamic(() => import("./AuthForm"), {
   ),
 });
 
-export type AuthMode = "login" | "register";
+/** The cards the modal can show; forgot and reset are part of signing in too. */
+export type AuthMode = "login" | "register" | "forgot" | "reset";
+
+const DIALOG_LABEL: Record<AuthMode, string> = {
+  login: "Log in",
+  register: "Create your account",
+  forgot: "Forgot password",
+  reset: "Choose a new password",
+};
 
 type OpenOptions = {
   mode?: AuthMode;
@@ -125,7 +147,8 @@ export function AuthDialogProvider({ children }: { children: ReactNode }) {
       setState({
         open: true,
         mode: "login",
-        notice: "Your session expired. Log in again and we’ll pick up right here.",
+        notice:
+          "Your session expired. Log in again and we’ll pick up right here.",
         justRegistered: false,
       });
     };
@@ -167,6 +190,16 @@ export function AuthDialogProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  /** Moves between the cards without closing the modal. */
+  const showCard = useCallback((mode: AuthMode) => {
+    setState((current) => ({
+      ...current,
+      mode,
+      notice: undefined,
+      justRegistered: false,
+    }));
+  }, []);
+
   const { returnTo } = state;
 
   const signedIn = useCallback(() => {
@@ -195,7 +228,7 @@ export function AuthDialogProvider({ children }: { children: ReactNode }) {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={state.mode === "register" ? "Create your account" : "Log in"}
+            aria-label={DIALOG_LABEL[state.mode]}
             className="relative flex max-h-[92svh] w-full max-w-xl flex-col overflow-y-auto rounded-t-sheet border border-border bg-background text-foreground shadow-2xl sm:rounded-sheet"
           >
             <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
@@ -238,14 +271,24 @@ export function AuthDialogProvider({ children }: { children: ReactNode }) {
 
             {/* The card, not the page: same fields, same validation, no chrome. */}
             <div className="px-5 py-5 [&_section]:max-w-none [&_section]:rounded-none [&_section]:bg-transparent [&_section]:p-0">
-              <AuthForm
-                mode={state.mode}
-                presentation="dialog"
-                returnTo={state.returnTo}
-                justRegistered={state.justRegistered}
-                onRegistered={switchToLogin}
-                onAuthenticated={signedIn}
-              />
+              {state.mode === "forgot" ? (
+                <ForgotPasswordForm onLogin={() => showCard("login")} />
+              ) : state.mode === "reset" ? (
+                <ResetPasswordForm
+                  onLogin={() => showCard("login")}
+                  onForgot={() => showCard("forgot")}
+                />
+              ) : (
+                <AuthForm
+                  mode={state.mode}
+                  presentation="dialog"
+                  returnTo={state.returnTo}
+                  justRegistered={state.justRegistered}
+                  onRegistered={switchToLogin}
+                  onAuthenticated={signedIn}
+                  onForgot={() => showCard("forgot")}
+                />
+              )}
             </div>
           </div>
         </div>

@@ -10,13 +10,24 @@ import {
   rsvpValues,
 } from "@/components/create-event/rsvpSymbols";
 import { computeStats } from "@/lib/utils/seats";
-import { Avatar } from "@/components/ui/Avatar";
+import { GuestAvatar } from "@/components/ui/GuestAvatar";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { timeAgo, useDashboard } from "./ui";
 import { useActions } from "./EventActions";
 import { Glyph } from "./DashboardKit";
 import { useEventMemories } from "@/hooks/useMemories";
-import { ReconfirmationList } from "@/components/reconfirmation/ReconfirmationList";
+import { ReconfirmationSummary } from "@/components/reconfirmation/ReconfirmationList";
+import Panel from "@/components/ui/Panel";
+import UsageCard from "@/components/usage/UsageCard";
+import OnlineCard from "@/components/online/OnlineCard";
+import DraftNotice from "./DraftNotice";
+
+
+/**
+ * How many faces the guest strip shows before it becomes a count. Twelve fit one
+ * line on a phone and still leave the "+N" bubble inside the same row.
+ */
+const GOING_FACES = 12;
 
 function MemoriesCard() {
   const { event } = useDashboard();
@@ -26,7 +37,7 @@ function MemoriesCard() {
   const recent = (gallery?.photos ?? []).slice(0, 4);
 
   return (
-    <section className="rounded-sheet border border-border bg-surface p-5 sm:p-6">
+    <Panel>
       <SectionHeader
         align="start"
         eyebrow="Event memories"
@@ -69,7 +80,7 @@ function MemoriesCard() {
       >
         Manage memories
       </Link>
-    </section>
+    </Panel>
   );
 }
 
@@ -83,9 +94,8 @@ function EventActivity() {
       if (guest.respondedAt) {
         entries.push({
           at: guest.respondedAt,
-          text: `${guest.name} RSVP’d ${
-            guest.rsvp === "declined" ? "Can’t go" : guest.rsvp
-          }`,
+          text: `${guest.name} RSVP’d ${guest.rsvp === "declined" ? "Can’t go" : guest.rsvp
+            }`,
         });
       }
 
@@ -102,10 +112,10 @@ function EventActivity() {
     .slice(0, 8);
 
   return (
-    <section>
+    <Panel>
       <SectionHeader
         title="Activity"
-        description={`${activity.length} recent updates`}
+        description={activity.length ? "Latest replies and check-ins" : undefined}
       />
       <ul className="mt-4 space-y-1">
         {activity.length ? (
@@ -129,12 +139,12 @@ function EventActivity() {
           </li>
         )}
       </ul>
-    </section>
+    </Panel>
   );
 }
 
 export default function EventDashboard() {
-  const { event } = useDashboard();
+  const { event, retry } = useDashboard();
   const { open } = useActions();
   const stats = computeStats(event.guests, event.draft.capacity);
   const draft = event.draft;
@@ -148,7 +158,6 @@ export default function EventDashboard() {
   // People, not RSVPs: Ada + 2 is three people coming. The API's count covers the
   // whole guest list; the local sum is the fallback for an older API.
   const people = event.stats?.expectedAttendees ?? stats.headcount;
-  const goingRsvps = event.stats?.going ?? stats.going;
 
   const statusItems = [
     {
@@ -173,6 +182,7 @@ export default function EventDashboard() {
 
   return (
     <div className="w-full text-foreground">
+      <DraftNotice />
       {/* 1. The three answers, in one row */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
         {statusItems.map((item) => (
@@ -205,71 +215,108 @@ export default function EventDashboard() {
       {/* 2. Guests and activity on the left, memories on the right — the hero's
           columns, so the memories card sits under the poster and the activity
           under the title instead of on a grid of its own. */}
-      <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-x-10">
-        <div className="min-w-0 space-y-10 lg:col-span-7">
-          <section>
-            <SectionHeader
-              title="Guest list"
-              description={`${goingRsvps} ${goingRsvps === 1 ? "RSVP" : "RSVPs"} · ${people} ${people === 1 ? "person" : "people"} expected`}
-              actions={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="!text-[color:var(--ink)]"
-                  onClick={() => open("guests")}
-                >
-                  View all
-                </Button>
-              }
-            />
+      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
+          {/* The glance: who is coming, in four strokes of the theme's ink — the
+              heading, the three answers, the faces, the way in. The faces are
+              drawn portraits (see `GuestAvatar`), never stored photos, and they
+              overlap so forty guests still read as one strip instead of two rows
+              of discs. */}
+          {/* <Panel>
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="font-display text-xl font-bold leading-tight">
+                  Guest list
+                </h2>
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              {goingGuests.slice(0, 10).map((guest) => (
-                <Avatar key={guest.id} name={guest.name} size={32} />
-              ))}
-
-              {goingGuests.length > 10 && (
-                <button
-                  type="button"
-                  onClick={() => open("guests")}
-                  className="grid size-8 place-items-center rounded-full bg-muted text-sm font-semibold text-foreground"
-                >
-                  +{goingGuests.length - 10}
-                </button>
-              )}
-
-              {!goingGuests.length && (
-                <p className="text-sm text-muted-foreground">
-                  The guest list will appear here when people RSVP.
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                  <span className="font-semibold text-foreground">
+                    {people} Going
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{stats.maybe} Interested</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{stats.declined} Can’t go</span>
                 </p>
-              )}
-            </div>
-          </section>
+              </div>
 
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0 rounded-full !text-[color:var(--ink)]"
+                onClick={() => open("guests")}
+              >
+                View all
+              </Button>
+            </div>
+
+            {goingGuests.length ? (
+              <ul className="mt-5 -space-x-3 flex items-center">
+                {goingGuests.slice(0, GOING_FACES).map((guest) => (
+                  <li key={guest.id} className="relative">
+                    <GuestAvatar
+                      name={guest.name}
+                      label={guest.name}
+                      size={52}
+                      className="ring-2 ring-[color:var(--ink)]/20"
+                    />
+                  </li>
+                ))}
+
+                {goingGuests.length > GOING_FACES && (
+                  <li className="relative">
+                    <button
+                      type="button"
+                      onClick={() => open("guests")}
+                      aria-label={`See all ${goingGuests.length} guests going`}
+                      className="grid size-[52px] place-items-center rounded-full bg-[color:var(--ink)] text-sm font-bold text-[color:var(--inv)] ring-2 ring-[color:var(--ink)]/20 transition hover:opacity-90"
+                    >
+                      +{goingGuests.length - GOING_FACES}
+                    </button>
+                  </li>
+                )}
+              </ul>
+            ) : (
+              <p className="mt-5 text-sm text-muted-foreground">
+                The guest list will appear here when people RSVP.
+              </p>
+            )}
+          </Panel> */}
+          <EventActivity />
           {/* Stays on the page after the reconfirm modal closes: who confirmed,
               who dropped out, who hasn't answered, guest by guest. */}
           {event.reconfirmRound > 0 && (
-            <section>
+            <Panel>
               <SectionHeader
                 title="Reconfirmation"
-                description="Guests’ answers to “are you still coming?”"
+                description="Answers to “are you still coming?”"
                 actions={
                   <Button variant="outline" size="sm" className="!text-[color:var(--ink)]" href={`/events/${event.id}/reconfirm`}>
-                    Ask again
+                    See answers
                   </Button>
                 }
               />
               <div className="mt-4">
-                <ReconfirmationList eventId={event.id} />
+                <ReconfirmationSummary eventId={event.id} />
               </div>
-            </section>
+            </Panel>
           )}
 
-          <EventActivity />
+
         </div>
 
-        <aside className="min-w-0 lg:col-span-5 lg:col-start-8">
+        <aside className="min-w-0 space-y-6 lg:col-span-5">
+          <UsageCard eventId={event.id} readOnly={!!event.archivedAt} />
+
           <MemoriesCard />
+          {event.draft.format !== "in_person" && (
+            <OnlineCard
+              eventId={event.id}
+              draft={event.draft}
+              readOnly={!!event.archivedAt}
+              onChanged={retry}
+            />
+          )}
         </aside>
       </div>
     </div>

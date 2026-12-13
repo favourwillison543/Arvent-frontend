@@ -52,6 +52,8 @@ const SESSION_ENDPOINTS = new Set<string>([
   endpoints.auth.login,
   endpoints.auth.register,
   endpoints.auth.refresh,
+  endpoints.auth.forgotPassword,
+  endpoints.auth.resetPassword,
 ]);
 
 function problemCode(data: unknown): string | undefined {

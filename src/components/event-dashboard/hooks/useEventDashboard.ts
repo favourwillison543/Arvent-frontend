@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
+import { toast } from "sonner";
+import { doorErrorMessage } from "@/components/gate/doorError";
 
 import { useEvent as useApiEvent } from "@/hooks/useEvent";
 import { useGateList } from "@/hooks/useGateList";
 import { useGuests } from "@/hooks/useGuests";
 import { defaultDraft, type EventDraft } from "@/components/create-event/draft";
 import { eventToDraft } from "@/components/create-event/eventToDraft";
-import type { Event, EventStats } from "@/lib/types/event";
+import type { AdmissionMethod, Event, EventStats, PassStyle } from "@/lib/types/event";
 import type { ArrivalStatus, Guest as ApiGuest } from "@/lib/types/guest";
 import { describeError } from "@/lib/http/errorMessage";
 
@@ -36,6 +38,10 @@ export type DashboardGuest = {
   respondedAt?: string;
   /** "On my way" / "Running late" from the guest. Never a check-in. */
   arrival: ArrivalStatus | null;
+  /** Hybrid events: attending online rather than at the venue. */
+  online: boolean;
+  /** Paid-ticket holder: the ticket reference. Managed by the order, read-only here. */
+  ticketRef: string | null;
 };
 
 export type DashboardEvent = {
@@ -43,6 +49,10 @@ export type DashboardEvent = {
   slug: string;
   createdAt: string;
   draft: EventDraft;
+  status: Event["status"];
+  admissionMethod: AdmissionMethod;
+  /** The organizer's guest pass / door list look; `null` = follow the invitation. */
+  passStyle: PassStyle | null;
   guests: DashboardGuest[];
   memoryContributionsEnabled?: boolean;
   /** The API's own counts (people vs RSVPs), when it sent them. */
@@ -88,6 +98,8 @@ function toDashboardGuest(guest: ApiGuest): DashboardGuest {
     reconfirm: toReconfirm(guest.reconfirmationStatus),
     respondedAt: guest.updatedAt,
     arrival: guest.arrival?.status ?? null,
+    online: guest.attendanceMode === "online",
+    ticketRef: guest.source === "ticket" ? (guest.passReference ?? "") : null,
   };
 }
 
@@ -113,6 +125,9 @@ function toDashboardEvent(
     slug: event.slug,
     createdAt: event.createdAt,
     draft,
+    passStyle: event.passStyle ?? null,
+    status: event.status,
+    admissionMethod: event.admissionMethod ?? "free_rsvp",
     guests: guests.map(toDashboardGuest),
     memoryContributionsEnabled: event.memoriesEnabled ?? true,
     stats: event.stats,
@@ -219,10 +234,18 @@ export function useEventDashboard(id: string) {
   /** Checks a guest's whole party in (never less than one seat). */
   const checkIn = useCallback(
     (guestId: string, seats = 1) => {
-      void checkInCall({
+      // A refused check-in (refunded ticket, already in, offline) must say so
+      // on the door screen, not fail silently (§12.5).
+      return checkInCall({
         guestId,
         data: { seats: Math.max(1, seats) },
-      });
+      }).then(
+        () => true,
+        (cause: unknown) => {
+          toast.error(doorErrorMessage(cause));
+          return false;
+        },
+      );
     },
     [checkInCall],
   );

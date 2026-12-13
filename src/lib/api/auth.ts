@@ -39,3 +39,13 @@ export function logout() {
 export function getCurrentUser() {
   return http.get<AuthResponse>(endpoints.auth.currentUser);
 }
+
+/** Always answers the same, whether or not the email has an account. */
+export function forgotPassword(email: string) {
+  return http.post<{ message: string }>(endpoints.auth.forgotPassword, { email });
+}
+
+/** The token comes from the emailed link's #fragment. Signs out every device. */
+export function resetPassword(token: string, password: string) {
+  return http.post<void>(endpoints.auth.resetPassword, { token, password });
+}

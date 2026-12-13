@@ -22,10 +22,12 @@ type Tab =
   | "reconfirm"
   | "updates"
   | "memories"
-  | "notifications";
+  | "notifications"
+  | "tickets";
 
 const TABS: Tab[] = [
   "guests",
+  "tickets",
   "reconfirm",
   "updates",
   "memories",
@@ -138,10 +140,10 @@ export default function EventDashboardShell({ children }: { children: ReactNode 
       >
         {/* The rail lives here so it shows on every tab and never remounts. */}
         <ActionsProvider>
-          {/* `pr-[148px]` is the fixed action rail's footprint at `lg`: it keeps
+          {/* `pr-[112px]` is the fixed action rail's footprint (88px + gutter) at `lg`: it keeps
               the page's text from running under the rail. It measures the rail,
               so it is not a step on the 4px layout grid below. */}
-          <main className="ev-dash min-h-dvh pb-[calc(var(--app-bottom-nav-h,0px)+env(safe-area-inset-bottom)+7rem)] lg:pb-24 lg:pr-[148px]">
+          <main className="ev-dash min-h-dvh pb-[calc(var(--app-bottom-nav-h,0px)+env(safe-area-inset-bottom)+7rem)] lg:pb-24 lg:pr-[112px]">
           <EventHeader nav={<EventSectionNav active={active} />} />
           <div className="mb-6" />
 

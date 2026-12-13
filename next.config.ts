@@ -53,6 +53,11 @@ const nextConfig: NextConfig = {
         source: "/public/guest/:path*",
         destination: `${API_ORIGIN}/public/guest/:path*`,
       },
+      // A ticket buyer's order cookie is `Path=/public/orders`, same reason.
+      {
+        source: "/public/orders/:path*",
+        destination: `${API_ORIGIN}/public/orders/:path*`,
+      },
     ];
   },
 };

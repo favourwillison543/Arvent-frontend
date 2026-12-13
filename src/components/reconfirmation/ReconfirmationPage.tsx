@@ -7,6 +7,7 @@ import { useReconfirmation } from "@/hooks/useReconfirmation";
 import { ReconfirmationHeader } from "./ReconfirmationHeader";
 import { ReconfirmationStats } from "./ReconfirmationStats";
 import { ReconfirmationList } from "./ReconfirmationList";
+import GuestEmailStatus from "@/components/event-dashboard/GuestEmailStatus";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { describeError } from "@/lib/http/errorMessage";
 
@@ -46,7 +47,7 @@ export function ReconfirmationPage({
         (result.emailsSkipped?.noEmail ?? 0) + (result.emailsSkipped?.unsubscribed ?? 0);
       const emails =
         (result.emailsQueued > 0
-          ? ` Emailing ${result.emailsQueued} guest${result.emailsQueued === 1 ? "" : "s"}.`
+          ? ` ${result.emailsQueued} email${result.emailsQueued === 1 ? " is" : "s are"} queued; they go out a few each minute.`
           : "") +
         (skipped > 0
           ? ` ${skipped} can’t be emailed (no email address or unsubscribed); share the event link with them.`
@@ -102,6 +103,7 @@ export function ReconfirmationPage({
           {message.text}
         </p>
       )}
+      <GuestEmailStatus eventId={String(id)} />
       {attendance.reconfirmation.round > 0 && <ReconfirmationList eventId={String(id)} />}
     </div>
   );

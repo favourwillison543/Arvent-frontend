@@ -92,6 +92,8 @@ export default function EventHeader({ nav }: { nav?: ReactNode }) {
             venue={draft.venue}
             address={draft.address}
             mapsHref={mapsHref}
+            format={draft.format}
+            platform={draft.onlinePlatform}
           />
         </div>
 
