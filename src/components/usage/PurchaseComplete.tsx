@@ -1,19 +1,18 @@
 "use client";
 
 import { useParams, useSearchParams } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+import { loadPending } from "@/components/tickets/pendingTypes";
 import Button from "@/components/ui/Button";
 import NoticeScreen from "@/components/ui/NoticeScreen";
 import { Spinner } from "@/components/ui/Spinner";
+import { usePaymentCheck } from "@/hooks/usePaymentCheck";
 import { usage } from "@/lib/api/billing";
 import { describeError } from "@/lib/http/errorMessage";
 
 import { usageKey } from "./UsageCard";
-
-/** About 90 seconds of checks; the webhook still applies a later payment. */
-const MAX_CHECKS = 36;
 
 /**
  * Where Paystack sends the organiser back. Coming back is not proof of
@@ -25,18 +24,14 @@ export default function PurchaseComplete() {
   const purchaseId = useSearchParams().get("purchase") ?? "";
   const queryClient = useQueryClient();
 
-  const query = useQuery({
+  const check = usePaymentCheck({
     queryKey: ["usage-complete", purchaseId],
     queryFn: () => usage.purchase(String(id), purchaseId),
     enabled: !!purchaseId,
-    refetchInterval: (q) => {
-      const status = q.state.data?.purchase.status;
-      if (status && status !== "pending") return false;
-      return q.state.dataUpdateCount >= MAX_CHECKS ? false : 2500;
-    },
+    settled: (d) => d.purchase.status !== "pending",
   });
 
-  const purchase = query.data?.purchase;
+  const purchase = check.data?.purchase;
   const done = purchase?.status === "fulfilled";
 
   useEffect(() => {
@@ -51,22 +46,28 @@ export default function PurchaseComplete() {
     return <NoticeScreen title="Nothing to confirm" description="This link has no purchase in it." actions={back} />;
   }
 
-  if (query.error) {
+  if (check.refused) {
     return (
       <NoticeScreen
         title="We couldn’t check this payment"
-        description={describeError(query.error, "Try again in a moment.")}
+        description={`${describeError(check.refused, "Try again in a moment.")} If you paid, it’s added to your event automatically, so there’s no need to pay again.`}
         actions={back}
       />
     );
   }
 
   if (done && purchase) {
+    // The Tickets tab adds the ticket types these seats were bought for.
+    const finish = loadPending(String(id)).length ? (
+      <Button href={`/events/${id}/tickets`}>Finish your tickets</Button>
+    ) : (
+      back
+    );
     const what =
       purchase.type === "additional_capacity"
         ? `Your event now holds ${purchase.targetCapacity ?? "more"} people.`
         : `${purchase.quantity} photos were added to this event’s Memories.`;
-    return <NoticeScreen eyebrow="Payment confirmed" title="All set" description={what} actions={back} />;
+    return <NoticeScreen eyebrow="All set" title="Payment successful" description={what} actions={finish} />;
   }
 
   if (purchase?.status === "cancelled") {
@@ -75,6 +76,21 @@ export default function PurchaseComplete() {
         title="This purchase was replaced"
         description="A newer purchase took its place. If you were charged, it will still be applied."
         actions={back}
+      />
+    );
+  }
+
+  if (check.gaveUp) {
+    return (
+      <NoticeScreen
+        title="Your payment is taking longer to confirm"
+        description="If you paid, it’s added to your event automatically once Paystack confirms it, so there’s no need to pay again."
+        actions={
+          <>
+            <Button onClick={check.checkAgain}>Check again</Button>
+            {back}
+          </>
+        }
       />
     );
   }

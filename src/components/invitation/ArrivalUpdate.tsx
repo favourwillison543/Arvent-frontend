@@ -23,10 +23,29 @@ export function ArrivalUpdate({
 }) {
   if (guest.rsvpStatus !== "going" || guest.checkedInAt) return null;
 
-  const current = guest.arrival?.status ?? null;
-
   return (
     <div className="mt-3 border-t border-[color:var(--line)] pt-3">
+      <ArrivalButtons
+        current={guest.arrival?.status ?? null}
+        busy={busy}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
+
+/** The question and its two answers, for a guest or for one ticket. */
+export function ArrivalButtons({
+  current,
+  busy,
+  onChange,
+}: {
+  current: ArrivalStatus | null;
+  busy: boolean;
+  onChange: (status: ArrivalStatus | null) => Promise<unknown>;
+}) {
+  return (
+    <div>
       <p className="text-sm font-semibold">Heading over?</p>
       <p className="mt-0.5 text-xs text-muted-foreground">
         Let the host know. This doesn’t check you in.

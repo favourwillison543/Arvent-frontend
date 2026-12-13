@@ -17,20 +17,20 @@ export default function PurchaseNotice({ purchaseId }: { purchaseId: string }) {
 
   let body: React.ReactNode;
   if (error) {
-    body = describeError(error, "We couldn’t check this payment. Refresh the page in a moment.");
-  } else if (!purchase || (purchase.status === "pending" && !gaveUp)) {
+    body = `${describeError(error, "We couldn’t check this payment.")} If you paid, your plan updates automatically, so there’s no need to pay again.`;
+  } else if (!gaveUp && (!purchase || purchase.status === "pending")) {
     body = (
       <span className="inline-flex items-center gap-2">
         <Spinner className="size-4" /> Confirming your payment…
       </span>
     );
-  } else if (purchase.status === "fulfilled") {
+  } else if (purchase?.status === "fulfilled") {
     const starts =
       purchase.kind === "renewal" || purchase.kind === "downgrade"
         ? `It starts on ${longDay(purchase.appliedPeriodStart)}.`
         : `It runs until ${longDay(purchase.appliedPeriodEnd)}.`;
-    body = `Payment confirmed: ${NAME[purchase.plan]} is paid for. ${starts} A receipt is on its way to your email.`;
-  } else if (purchase.status === "cancelled") {
+    body = `Payment successful: ${NAME[purchase.plan]} is paid for. ${starts} A receipt is on its way to your email.`;
+  } else if (purchase?.status === "cancelled") {
     body = "This checkout was replaced by a newer one. If you were charged, it will still be applied.";
   } else {
     body = "We haven’t received confirmation yet. If you paid, your plan updates automatically within a few minutes.";

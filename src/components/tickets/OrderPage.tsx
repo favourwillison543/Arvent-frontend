@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { CircleCheck } from "lucide-react";
 import { useParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import Button from "@/components/ui/Button";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
@@ -20,10 +22,12 @@ import {
   type TicketOrder,
 } from "@/lib/api/billing";
 import JoinOnlineCard from "@/components/online/JoinOnlineCard";
+import { usePaymentCheck } from "@/hooks/usePaymentCheck";
 import { describeError } from "@/lib/http/errorMessage";
+import { ArrivalButtons } from "@/components/invitation/ArrivalUpdate";
+import type { ArrivalStatus } from "@/lib/types/guest";
+import { TicketRecovery } from "./TicketRecovery";
 
-/** About 90 seconds of checks after Paystack; the webhook still applies a later payment. */
-const MAX_CHECKS = 36;
 const SETTLED = new Set([
   "paid",
   "expired",
@@ -77,20 +81,19 @@ export default function OrderPage({
     );
   }, [orderRef]);
 
-  const order = useQuery({
-    queryKey: ["order", orderRef, completing],
-    queryFn: () =>
-      completing ? checkout.status(orderRef) : checkout.order(orderRef),
-    enabled: session === "ready",
-    refetchInterval: (q) => {
-      if (!completing) return false;
-      const status = q.state.data?.order.status;
-      if (status && SETTLED.has(status)) return false;
-      return q.state.dataUpdateCount >= MAX_CHECKS ? false : 2500;
-    },
+  const opened = useQuery({
+    queryKey: ["order", orderRef],
+    queryFn: () => checkout.order(orderRef),
+    enabled: session === "ready" && !completing,
+  });
+  const paid = usePaymentCheck({
+    queryKey: ["order", orderRef, "payment"],
+    queryFn: () => checkout.status(orderRef),
+    enabled: session === "ready" && completing,
+    settled: (d) => SETTLED.has(d.order.status),
   });
 
-  const data = order.data?.order;
+  const data = (completing ? paid.data : opened.data)?.order;
   const event = useQuery({
     queryKey: ["public-event", data?.event.slug],
     queryFn: () => getPublicEvent(data!.event.slug),
@@ -111,12 +114,21 @@ export default function OrderPage({
     );
   }
 
-  if (order.error) {
+  if (completing && !data) {
+    // Back on another address or browser than the one that bought: the order
+    // can't be opened here, but that says nothing about the payment.
+    if (paid.refused) return <TicketsByEmail orderRef={orderRef} />;
+    return (
+      <Confirming gaveUp={paid.gaveUp} checkAgain={paid.checkAgain} />
+    );
+  }
+
+  if (opened.error && !data) {
     return (
       <NoticeScreen
         title="We couldn’t open this order"
         description={describeError(
-          order.error,
+          opened.error,
           "Open the link from your ticket email, or ask for a new one.",
         )}
         actions={<Button href="/">Back to Arvent</Button>}
@@ -130,6 +142,8 @@ export default function OrderPage({
     <OrderBody
       order={data}
       completing={completing}
+      gaveUp={paid.gaveUp}
+      checkAgain={paid.checkAgain}
       passStyle={event.data?.passStyle ?? null}
       image={event.data?.imageUrl ?? null}
     />
@@ -137,14 +151,134 @@ export default function OrderPage({
   return draft ? <ThemeShell draft={draft}>{body}</ThemeShell> : body;
 }
 
+/** Paystack sent the buyer back and the payment isn't confirmed yet. */
+function Confirming({
+  gaveUp,
+  checkAgain,
+  back,
+}: {
+  gaveUp: boolean;
+  checkAgain: () => void;
+  back?: ReactNode;
+}) {
+  if (gaveUp) {
+    return (
+      <NoticeScreen
+        title="Your payment is taking longer to confirm"
+        description="If you paid, there’s no need to pay again. We’ll email your tickets as soon as Paystack confirms it."
+        actions={
+          <>
+            <Button onClick={checkAgain}>Check again</Button>
+            {back}
+          </>
+        }
+      />
+    );
+  }
+  return (
+    <NoticeScreen
+      eyebrow="Confirming payment"
+      title={
+        <span className="inline-flex items-center gap-3">
+          <Spinner /> Confirming your payment
+        </span>
+      }
+      description="This usually takes a few seconds. If you closed the payment page without paying, nothing was charged."
+      actions={back}
+    />
+  );
+}
+
+/** The order is private to the browser that bought it, so the tickets go by email. */
+function TicketsByEmail({ orderRef }: { orderRef: string }) {
+  const [recovering, setRecovering] = useState(false);
+  return (
+    <>
+      <NoticeScreen
+        eyebrow={`Order ${orderRef}`}
+        title="Check your email for your tickets"
+        description="Once your payment is confirmed, we send your tickets to the email you bought with. They can’t be opened in this browser, because the order was started somewhere else. Please don’t pay again."
+        actions={
+          <>
+            <Button onClick={() => setRecovering(true)}>
+              Email my tickets again
+            </Button>
+            <Button href="/" variant="outline">
+              Back to Arvent
+            </Button>
+          </>
+        }
+      />
+      {recovering && <TicketRecovery onClose={() => setRecovering(false)} />}
+    </>
+  );
+}
+
+type Ticket = TicketOrder["tickets"][number];
+
+/** A valid ticket to a place, not used yet, before the event is over (12 hours' grace, as the API). */
+function canSayArrival(order: TicketOrder, ticket: Ticket) {
+  const over = order.event.endAt ?? order.event.startAt;
+  return (
+    ticket.arrivalStatus !== undefined && // an API that doesn't take these yet
+    (ticket.status === "active" || ticket.status === "refund_pending") &&
+    !ticket.checkedIn &&
+    order.event.format !== "online" &&
+    order.event.status === "published" &&
+    (!over || new Date(over).getTime() + 12 * 3_600_000 > Date.now())
+  );
+}
+
+/** "On my way" / "running late" for the person named on one ticket. */
+function TicketArrival({ orderRef, ticket }: { orderRef: string; ticket: Ticket }) {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+
+  const change = async (status: ArrivalStatus | null) => {
+    setBusy(true);
+    try {
+      const answer = await checkout.arrival(orderRef, ticket.reference, status);
+      // Both the emailed link and the page after payment read this order.
+      queryClient.setQueriesData({ queryKey: ["order", orderRef] }, answer);
+      toast.success(
+        status ? "The host can see your update." : "Your update was cleared.",
+      );
+    } catch (cause) {
+      toast.error(
+        describeError(cause, "We couldn’t send your update. Please try again."),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      role="group"
+      aria-label={`Arrival update for ${ticket.holderName}`}
+      className="ev-panel mt-2 rounded-[var(--ev-r-md)] p-4"
+    >
+      <ArrivalButtons
+        current={ticket.arrivalStatus ?? null}
+        busy={busy}
+        onChange={change}
+      />
+    </div>
+  );
+}
+
 function OrderBody({
   order,
   completing,
+  gaveUp,
+  checkAgain,
   passStyle,
   image,
 }: {
   order: TicketOrder;
   completing: boolean;
+  gaveUp: boolean;
+  checkAgain: () => void;
   passStyle: PassStyle | null;
   image: string | null;
 }) {
@@ -160,16 +294,7 @@ function OrderBody({
 
   if (order.status === "pending") {
     return completing ? (
-      <NoticeScreen
-        eyebrow="Confirming payment"
-        title={
-          <span className="inline-flex items-center gap-3">
-            <Spinner /> Confirming your payment
-          </span>
-        }
-        description="This usually takes a few seconds. If you closed the payment page without paying, nothing was charged."
-        actions={back}
-      />
+      <Confirming gaveUp={gaveUp} checkAgain={checkAgain} back={back} />
     ) : (
       <NoticeScreen
         title="Payment not finished"
@@ -205,6 +330,15 @@ function OrderBody({
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 pb-12 pt-10 sm:px-8">
+      {completing && order.status === "paid" && (
+        <p
+          role="status"
+          className="ev-panel flex items-center gap-3 rounded-[var(--ev-r-md)] p-4 text-sm font-semibold"
+        >
+          <CircleCheck aria-hidden className="size-5 shrink-0" />
+          Payment successful. {order.tickets.length === 1 ? "Your ticket is" : "Your tickets are"} ready.
+        </p>
+      )}
       <header>
         <p className="ev-rsvp-label ev-muted">Order {order.reference}</p>
         <h1 className="mt-1 font-display text-2xl font-bold">
@@ -242,6 +376,9 @@ function OrderBody({
               image={image}
               style={passStyle}
             />
+            {canSayArrival(order, ticket) && (
+              <TicketArrival orderRef={order.reference} ticket={ticket} />
+            )}
           </li>
         ))}
       </ul>

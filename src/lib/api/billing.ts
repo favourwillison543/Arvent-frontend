@@ -1,5 +1,6 @@
 import { http } from "@/lib/http/client";
 import { API_SAME_ORIGIN } from "@/lib/config/api";
+import type { ArrivalStatus } from "@/lib/types/guest";
 
 /**
  * The order cookie is `Path=/public/orders`: a browser only sends it to an
@@ -77,7 +78,8 @@ export type SubmitPayoutInput = {
 };
 
 export const payouts = {
-  banks: () => http.get<{ name: string; code: string }[]>("/payouts/banks"),
+  banks: async () =>
+    (await http.get<{ banks: { name: string; code: string }[] }>("/payouts/banks")).banks,
   consent: () => http.get<PayoutConsent>("/payouts/consent"),
   account: () => http.get<PayoutState>("/payouts/account"),
   resolve: (bankCode: string, accountNumber: string) =>
@@ -250,6 +252,8 @@ export type TicketOrder = {
     /** `disputed`: blocked while the buyer's bank disputes the payment. */
     status: "active" | "refund_pending" | "disputed" | "refunded" | "cancelled";
     checkedIn: boolean;
+    /** "On my way" / "running late"; `null` when not said. */
+    arrivalStatus?: ArrivalStatus | null;
   }[];
   event: {
     slug: string;
@@ -378,6 +382,13 @@ export const checkout = {
   /** After Paystack: re-verifies the payment. Poll until paid / expired. */
   status: (orderRef: string) =>
     http.get<{ order: TicketOrder }>(`/public/orders/${orderRef}/status`, ORDER),
+  /** "On my way" / "running late" for one ticket; `null` clears it. Never a check-in. */
+  arrival: (orderRef: string, ticketReference: string, status: ArrivalStatus | null) =>
+    http.put<{ order: TicketOrder }>(
+      `/public/orders/${orderRef}/tickets/${ticketReference}/arrival`,
+      { status },
+      ORDER,
+    ),
   /** Always 202, whether or not the email bought anything. */
   recover: (email: string) =>
     http.post<{ message: string }>("/public/tickets/recover", { email }),

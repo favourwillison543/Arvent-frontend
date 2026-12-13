@@ -6,8 +6,7 @@ import { toast } from "sonner";
 import Button from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import Input from "@/components/ui/Input";
-import Panel from "@/components/ui/Panel";
-import SectionHeader from "@/components/ui/SectionHeader";
+import { Collapsible } from "@/components/ui/Collapsible";
 import Select from "@/components/ui/Select";
 import type { EventDraft } from "@/components/create-event/draft";
 import { fonts, themes, themeStyle } from "@/components/create-event/themes";
@@ -74,17 +73,14 @@ export default function TicketLook({
   };
 
   return (
-    <Panel>
-      <SectionHeader
-        align="start"
-        eyebrow="Design"
-        title="Ticket look"
-        description="How tickets look for buyers, on guest passes and on the door list."
-      />
-
+    <Collapsible
+      title="Ticket look"
+      description="How tickets look for buyers, on guest passes and on the door list."
+      defaultOpen
+    >
       {/* Live preview, painted in the chosen theme. */}
       <div
-        className="ev mt-5 rounded-panel p-4"
+        className="ev rounded-panel p-4"
         data-mode={theme.mode}
         style={themeStyle(theme)}
       >
@@ -203,6 +199,6 @@ export default function TicketLook({
           </div>
         )}
       </fieldset>
-    </Panel>
+    </Collapsible>
   );
 }
