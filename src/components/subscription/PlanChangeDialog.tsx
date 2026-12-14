@@ -8,8 +8,12 @@ import type { PlanCatalogEntry, PlanSummary } from "@/lib/api/plans";
 import { longDay } from "./format";
 import type { PlanAction } from "./planActions";
 
+/** "100 people and 100 Memories photos", from the plan itself. */
+const perEvent = (plan: PlanCatalogEntry) =>
+  `${plan.peoplePerEvent !== undefined ? `${plan.peoplePerEvent} people and ` : ""}${plan.memoriesPhotosPerEvent} Memories photos`;
+
 function explain(plan: PlanCatalogEntry, action: PlanAction, summary: PlanSummary): string[] {
-  const allowance = `${plan.monthlyEvents} new events a month, and ${plan.memoriesPhotosPerEvent} Memories photos for each event you create on it.`;
+  const allowance = `${plan.monthlyEvents} new events a month, with ${perEvent(plan)} for each event you create on it.`;
   const kept = "Your existing events, Moments and Memories stay exactly as they are.";
   switch (action.kind) {
     case "start":
@@ -26,14 +30,14 @@ function explain(plan: PlanCatalogEntry, action: PlanAction, summary: PlanSummar
       return [
         `You keep your current plan until ${longDay(summary.period?.end)}. ${plan.name} starts then, for one month.`,
         `From then: ${allowance}`,
-        `${kept} Events already created keep their Memories allowance.`,
+        `${kept} Events already created keep the allowance they were created with.`,
       ];
     case "free-later":
       return [
         action.endsAt
           ? `Plans don’t renew automatically, so you’ll move to Free on ${longDay(action.endsAt)} unless you renew.`
           : "Plans don’t renew automatically.",
-        `On Free: ${plan.monthlyEvents} new events a month and ${plan.memoriesPhotosPerEvent} Memories photos per new event.`,
+        `On Free: ${plan.monthlyEvents} new events a month, with ${perEvent(plan)} for each one.`,
         `${kept} Nothing is deleted or switched off.`,
       ];
     default:

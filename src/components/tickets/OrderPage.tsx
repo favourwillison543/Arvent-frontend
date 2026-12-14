@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CircleCheck } from "lucide-react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -23,7 +23,9 @@ import {
 } from "@/lib/api/billing";
 import JoinOnlineCard from "@/components/online/JoinOnlineCard";
 import { usePaymentCheck } from "@/hooks/usePaymentCheck";
+import { useOnReturn } from "@/hooks/useOnReturn";
 import { describeError } from "@/lib/http/errorMessage";
+import { isAlreadyPaid } from "@/lib/http/errors";
 import { ArrivalButtons } from "@/components/invitation/ArrivalUpdate";
 import type { ArrivalStatus } from "@/lib/types/guest";
 import { TicketRecovery } from "./TicketRecovery";
@@ -189,6 +191,41 @@ function Confirming({
   );
 }
 
+/** Back to Paystack for an order that is still held. The API checks for an earlier payment first. */
+function ContinuePayment({
+  order,
+  onPaid,
+}: {
+  order: TicketOrder;
+  onPaid: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  useOnReturn(() => setBusy(false));
+
+  const pay = async () => {
+    setBusy(true);
+    try {
+      const { authorizationUrl } = await checkout.pay(order.reference);
+      window.location.assign(authorizationUrl);
+    } catch (cause) {
+      if (isAlreadyPaid(cause)) {
+        onPaid();
+        return;
+      }
+      toast.error(
+        describeError(cause, "We couldn’t open the payment page. Please try again."),
+      );
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Button disabled={busy} onClick={() => void pay()}>
+      {busy ? "Opening secure checkout…" : `Pay ${naira(order.totalKobo)}`}
+    </Button>
+  );
+}
+
 /** The order is private to the browser that bought it, so the tickets go by email. */
 function TicketsByEmail({ orderRef }: { orderRef: string }) {
   const [recovering, setRecovering] = useState(false);
@@ -282,6 +319,7 @@ function OrderBody({
   passStyle: PassStyle | null;
   image: string | null;
 }) {
+  const router = useRouter();
   const back = (
     <Button href={`/e/${order.event.slug}`}>Back to the event</Button>
   );
@@ -293,13 +331,27 @@ function OrderBody({
           .join(" — ");
 
   if (order.status === "pending") {
-    return completing ? (
+    // Paystack said this attempt failed or was left unfinished: waiting won’t help, paying will.
+    const unfinished = !completing || order.paymentStatus === "failed" || order.paymentStatus === "abandoned";
+    return !unfinished ? (
       <Confirming gaveUp={gaveUp} checkAgain={checkAgain} back={back} />
     ) : (
       <NoticeScreen
         title="Payment not finished"
-        description={`Order ${order.reference} is held until it expires. Go back to the event to try again.`}
-        actions={back}
+        description={`Your tickets are still held, and order ${order.reference} has not been paid. If a payment did go through, we’ll spot it before you’re asked to pay again.`}
+        actions={
+          <>
+            <ContinuePayment
+              order={order}
+              onPaid={() =>
+                completing
+                  ? checkAgain()
+                  : router.push(`/orders/${order.reference}/complete`)
+              }
+            />
+            {back}
+          </>
+        }
       />
     );
   }

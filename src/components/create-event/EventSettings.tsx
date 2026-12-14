@@ -119,7 +119,7 @@ export default function EventSettings({
           </div>
           <p className="mt-1 pl-8 text-2xs leading-snug text-muted-foreground">
             {draft.paidTickets
-              ? "Add your ticket types here. The event is saved as a draft until a payout account is set, then you publish. You receive 96% of each order’s ticket subtotal. Arvent’s share is 4%, and payment processing is paid from Arvent’s share, not yours."
+              ? "Add your ticket types here. The event is saved as a draft until a payout account is set, then you publish."
               : "Guests RSVP for free, as usual."}
           </p>
           {draft.paidTickets && (

@@ -10,9 +10,11 @@ import { SkeletonRows } from "@/components/ui/Skeleton";
 import Textarea from "@/components/ui/Textarea";
 import { type ListQuery, type Page } from "@/lib/api/admin";
 import { describeError } from "@/lib/http/errorMessage";
+import { ApiError } from "@/lib/http/errors";
 
 const TABS = [
   "overview",
+  "revenue",
   "payouts",
   "organizers",
   "orders",
@@ -181,6 +183,7 @@ export function ReasonDialog({
   onSubmit: (reason: string) => Promise<unknown>;
   onClose: () => void;
 }) {
+  const refresh = useRefresh();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -193,6 +196,8 @@ export function ReasonDialog({
       await onSubmit(reason.trim());
       onClose();
     } catch (cause) {
+      // Another admin may have got there first: show the lists as they are now.
+      if (cause instanceof ApiError && cause.status === 409) refresh();
       setError(describeError(cause, "That didn’t work."));
       setBusy(false);
     }

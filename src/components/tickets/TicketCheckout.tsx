@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -12,7 +13,10 @@ import {
   type PublicTicketType,
   type TicketOrder,
 } from "@/lib/api/billing";
+import { useOnReturn } from "@/hooks/useOnReturn";
 import { describeError } from "@/lib/http/errorMessage";
+import { isAlreadyPaid } from "@/lib/http/errors";
+import { createIntent } from "@/lib/http/intent";
 import { usePublicTypes } from "./publicTypes";
 
 type Step = "pick" | "details" | "review";
@@ -29,6 +33,7 @@ export function TicketCheckout({
   slug: string;
   onClose: () => void;
 }) {
+  const router = useRouter();
   const query = usePublicTypes(slug);
   const types = (query.data?.ticketTypes ?? []).filter(
     (t) => t.saleState === "on_sale",
@@ -41,6 +46,8 @@ export function TicketCheckout({
   const [order, setOrder] = useState<TicketOrder | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [intent] = useState(createIntent);
+  useOnReturn(() => setBusy(false));
 
   const chosen = types.filter((t) => (counts[t.id] ?? 0) > 0);
   const total = chosen.reduce((n, t) => n + counts[t.id], 0);
@@ -76,7 +83,7 @@ export function TicketCheckout({
     setBusy(true);
     setError("");
     try {
-      const answer = await checkout.createOrder(slug, {
+      const input = {
         purchaserName: buyer.name.trim(),
         purchaserEmail: buyer.email.trim(),
         purchaserPhone: buyer.phone.trim() || null,
@@ -86,7 +93,9 @@ export function TicketCheckout({
             name: holderName(t.id, i).trim(),
           })),
         })),
-      });
+      };
+      const answer = await checkout.createOrder(slug, input, intent.key(input));
+      intent.done();
       setOrder(answer.order);
       setStep("review");
     } catch (cause) {
@@ -109,6 +118,11 @@ export function TicketCheckout({
       const { authorizationUrl } = await checkout.pay(order.reference);
       window.location.assign(authorizationUrl);
     } catch (cause) {
+      // Paid in another tab or before the page dropped: show the tickets instead.
+      if (isAlreadyPaid(cause)) {
+        router.push(`/orders/${order.reference}/complete`);
+        return;
+      }
       setError(
         describeError(cause, "We couldn’t open the payment page. Please try again."),
       );

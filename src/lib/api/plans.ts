@@ -11,6 +11,8 @@ export type PlanCatalogEntry = {
   monthlyPriceKobo: number;
   monthlyEvents: number;
   memoriesPhotosPerEvent: number;
+  /** People each new event holds before extra seats are bought. Optional: older API versions don't send it. */
+  peoplePerEvent?: number;
   features: Record<PlanFeature, boolean>;
 };
 
@@ -28,6 +30,8 @@ export type PlanSummary = {
   expired: { plan: PlanId; endedAt: string } | null;
   events: { used: number; limit: number; remaining: number; periodStart: string; resetsAt: string };
   memoriesPhotosPerNewEvent: number;
+  /** Optional: older API versions don't send it. */
+  peoplePerNewEvent?: number;
   /** Largest Memories storage this organiser may choose for one new event. */
   memoriesStorageBytes: number;
   moments: { count: number };

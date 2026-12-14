@@ -26,7 +26,7 @@ import {
   useCreateDraftEvent,
   toCreateEventInput,
   resolveImageUrl,
-  INCLUDED_SEATS,
+  FREE_SEATS,
 } from "@/hooks/useCreateDraftEvent";
 import { useEvent } from "@/hooks/useEvent";
 import { describeError } from "@/lib/http/errorMessage";
@@ -330,9 +330,10 @@ function CreateEventContent() {
       const created = await createAndPublish(draft);
 
       const wantedSeats = Number(draft.capacity);
+      const coveredSeats = created.capacityAllowance?.authorisedCapacity ?? FREE_SEATS;
 
       if (draft.paidTickets) {
-        // Ticket types go in once the event exists; any above the 30 included
+        // Ticket types go in once the event exists; any above the included
         // seats wait (on this device) until the extra seats are paid for.
         savePending(created.id, draft.ticketTypes ?? []);
         const { added, left } = await applyPending(created.id);
@@ -341,7 +342,7 @@ function CreateEventContent() {
             ? `Draft saved with ${added} ticket type${added === 1 ? "" : "s"}. The rest are added once your seats are paid for.`
             : "Draft saved. Set up payouts, then publish.",
         );
-        if (wantedSeats > INCLUDED_SEATS && (await checkoutSeats(created.id, wantedSeats))) {
+        if (wantedSeats > coveredSeats && (await checkoutSeats(created.id, wantedSeats))) {
           clearDraft();
           return;
         }
@@ -355,9 +356,9 @@ function CreateEventContent() {
       // the redirect does not have to carry the whole message.
       toast.success(`${created.name || draft.title || "Your event"} is live.`);
 
-      // More than the included seats: the event is live with 30, and the
+      // More than the included seats: the event is live with those, and the
       // organiser pays for the rest on Paystack (applied after payment).
-      if (wantedSeats > INCLUDED_SEATS && (await checkoutSeats(created.id, wantedSeats))) {
+      if (wantedSeats > coveredSeats && (await checkoutSeats(created.id, wantedSeats))) {
         clearDraft();
         return;
       }

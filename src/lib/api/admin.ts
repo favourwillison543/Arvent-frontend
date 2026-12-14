@@ -29,6 +29,10 @@ export type AdminOverview = {
     disputesUrgent?: number;
     disputesToReview?: number;
     entitlementsToDecide?: number;
+    /** Paid, but what was bought could not be given. Needs a person. */
+    paidNotApplied?: number;
+    /** Paystack's amount differs from what Arvent asked for. */
+    paymentMismatches?: number;
   };
   /** Product funnel, last 30 days (§15.2). Counts only. */
   funnel?: {
@@ -45,6 +49,48 @@ export type AdminOverview = {
     ordersAbandoned: number;
     usagePurchases: number;
   };
+};
+
+export type FinancePeriod = "today" | "week" | "month" | "quarter" | "year" | "all" | "custom";
+
+type FinanceFigures = {
+  payments: number;
+  /** Everything customers paid. All of it goes through Paystack. */
+  processedKobo: number;
+  /** Ticket money Paystack pays straight to organisers' banks. */
+  organizersKobo: number;
+  /** Arvent's part, before Paystack's fees and without duplicate payments. */
+  revenueKobo: number;
+  paystackFeesKobo: number;
+  netRevenueKobo: number;
+  feesMissing: number;
+  duplicates: { payments: number; amountKobo: number };
+  refunds: { count: number; amountKobo: number };
+  chargebacks: { count: number; amountKobo: number };
+};
+
+/** `GET /admin/finance`: confirmed payments by the Lagos day they were paid. */
+export type Finance = {
+  mode: "test" | "live" | "disabled";
+  period: FinancePeriod;
+  from: string | null;
+  /** Exclusive. */
+  to: string;
+  comparedWith: { from: string; to: string } | null;
+  bucket: "hour" | "day" | "week" | "month";
+  totals: FinanceFigures;
+  previous: FinanceFigures | null;
+  sources: {
+    source: "tickets" | "seats" | "photos" | "plans";
+    payments: number;
+    processedKobo: number;
+    organizersKobo: number;
+    revenueKobo: number;
+  }[];
+  /** `at`: Lagos wall clock, "2026-12-13T14". Every step is there, also when empty. */
+  series: { at: string; payments: number; processedKobo: number; revenueKobo: number }[];
+  unclassifiedPayments: number;
+  generatedAt: string;
 };
 
 export type AdminOrganizer = {
@@ -287,6 +333,8 @@ export const admin = {
   revokeAdmin: (id: string, reason: string) => http.post(`/admin/access/admins/${id}/revoke`, { reason }),
 
   overview: () => http.get<AdminOverview>("/admin/overview"),
+  finance: (query: { period: FinancePeriod; from?: string; to?: string }) =>
+    http.get<Finance>("/admin/finance", { params: query }),
 
   organizers: list<AdminOrganizer>("organizers"),
   organizer: (id: string) => http.get<AdminOrganizerDetail>(`/admin/organizers/${id}`),

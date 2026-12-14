@@ -51,6 +51,10 @@ export type ApiProblem = {
   recovery?: string;
 };
 
+/** The earlier payment went through: refresh what's on screen, never ask for money again. */
+export const isAlreadyPaid = (error: unknown) =>
+  error instanceof ApiError && error.code === "ALREADY_PAID";
+
 type ApiErrorInit = {
   /** The sentence to show. Never a status code on its own. */
   message: string;

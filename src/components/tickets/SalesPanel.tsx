@@ -64,7 +64,7 @@ export default function SalesPanel({ eventId }: { eventId: string }) {
               <Figure
                 label="You receive (est.)"
                 value={naira(s.estimatedProceedsKobo)}
-                note="96%, less refunds"
+                note="After fees and refunds"
               />
               <Figure
                 label="Confirmed"

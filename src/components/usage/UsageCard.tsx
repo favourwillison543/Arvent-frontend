@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { SkeletonRows } from "@/components/ui/Skeleton";
+import { useOnReturn } from "@/hooks/useOnReturn";
 import {
   naira,
   usage,
@@ -25,6 +26,16 @@ export function useEventUsage(eventId: string) {
     queryKey: usageKey(eventId),
     queryFn: () => usage.overview(eventId),
   });
+}
+
+/** Checkout didn't open, or the event was already paid for: show what it has now. */
+function useCheckoutReset(eventId: string, reset: () => void) {
+  const queryClient = useQueryClient();
+  useOnReturn(reset);
+  return () => {
+    reset();
+    void queryClient.invalidateQueries({ queryKey: usageKey(eventId) });
+  };
 }
 
 /**
@@ -52,7 +63,11 @@ export default function UsageCard({
         align="start"
         eyebrow="Usage"
         title="Seats and photos"
-        description={`30 seats and ${data?.memories.includedPhotos ?? "the plan’s"} Memories photos are included with this event. Add more whenever you like: ₦100 a seat, or a photo pack for this event only.`}
+        description={
+          data
+            ? `${data.capacity.includedSeats} seats and ${data.memories.includedPhotos} Memories photos are included with this event. Add more whenever you like: ${naira(data.capacity.seatPriceKobo)} a seat, or a photo pack for this event only.`
+            : "What this event includes, and how to add more."
+        }
       />
 
       {query.isLoading ? (
@@ -287,6 +302,10 @@ export function BuySeatsDialog({
   const [quote, setQuote] = useState<CapacityQuote | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const stopped = useCheckoutReset(eventId, () => {
+    setBusy(false);
+    setQuote(null);
+  });
   const wanted = Number(target);
   const valid =
     Number.isInteger(wanted) && wanted > current && wanted <= 100_000;
@@ -306,7 +325,7 @@ export function BuySeatsDialog({
   const pay = async () => {
     setBusy(true);
     onPay?.();
-    if (!(await checkoutSeats(eventId, wanted))) setBusy(false);
+    if (!(await checkoutSeats(eventId, wanted))) stopped();
   };
 
   return (
@@ -381,11 +400,12 @@ export function BuyPhotosDialog({
 }) {
   const [pack, setPack] = useState(data.memories.packs[0]?.code ?? "");
   const [busy, setBusy] = useState(false);
+  const stopped = useCheckoutReset(eventId, () => setBusy(false));
   const chosen = data.memories.packs.find((p) => p.code === pack);
 
   const pay = async () => {
     setBusy(true);
-    if (!(await checkoutPhotos(eventId, pack))) setBusy(false);
+    if (!(await checkoutPhotos(eventId, pack))) stopped();
   };
 
   return (

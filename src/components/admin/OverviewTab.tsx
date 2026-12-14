@@ -15,6 +15,8 @@ export function Overview({
     ["Open chargebacks", data.disputesOpen ?? 0, "disputes"],
     ["Chargeback results to confirm", data.disputesToReview ?? 0, "disputes"],
     ["Lost purchases to decide", data.entitlementsToDecide ?? 0, "disputes"],
+    ["Paid, but nothing given", data.paidNotApplied ?? 0, "payments"],
+    ["Payments with the wrong amount", data.paymentMismatches ?? 0, "payments"],
     ["Refunds needing bank details", data.refundsNeedAttention ?? 0, "refunds"],
     ["Payout changes to review", data.payoutChangesToReview, "payouts"],
     ["Orders in manual review", data.ordersInManualReview, "orders"],

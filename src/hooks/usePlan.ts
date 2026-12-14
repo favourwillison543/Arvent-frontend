@@ -45,9 +45,12 @@ export function usePlanCatalog() {
 
 /** Starts Paystack checkout for one month of a paid plan and leaves the page for it. */
 export function usePlanCheckout() {
+  const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: (plan: PaidPlanId) => startPlanCheckout(plan),
     onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),
+    // Already paid for, or changed elsewhere: show the plan as it is now.
+    onError: () => void queryClient.invalidateQueries({ queryKey: planKeys.me }),
   });
 
   return { checkout: mutation.mutateAsync, isStarting: mutation.isPending, startingPlan: mutation.variables };

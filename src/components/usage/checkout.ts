@@ -2,6 +2,7 @@ import { toast } from "sonner";
 
 import { usage } from "@/lib/api/billing";
 import { describeError } from "@/lib/http/errorMessage";
+import { isAlreadyPaid } from "@/lib/http/errors";
 
 /**
  * Sends the organiser to Paystack for extra seats or a Memories pack. The API
@@ -15,7 +16,9 @@ async function go(start: () => Promise<{ authorizationUrl: string }>, fallback: 
     window.location.assign(authorizationUrl);
     return true;
   } catch (cause) {
-    toast.error(describeError(cause, fallback));
+    // Not a failure: the earlier payment worked, so nothing more is owed.
+    if (isAlreadyPaid(cause)) toast.success(describeError(cause, "This is already paid for."));
+    else toast.error(describeError(cause, fallback));
     return false;
   }
 }

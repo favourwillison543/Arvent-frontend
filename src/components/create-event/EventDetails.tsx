@@ -6,6 +6,8 @@ import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
 import { EVENT_TITLE } from "@/components/ui/Container";
+import { FREE_SEATS } from "@/hooks/useCreateDraftEvent";
+import { usePlan } from "@/hooks/usePlan";
 import { fonts } from "./themes";
 import { onlinePlatforms, type Errors, type EventDraft, type Update } from "./draft";
 
@@ -45,8 +47,10 @@ export default function EventDetails({
   afterTitle?: ReactNode;
 }) {
   const font = fonts.find((f) => f.id === draft.fontId) ?? fonts[0];
-  // Seats that cost nothing more: 30 included, or what an edited event already has.
-  const paidFor = Math.max(30, draft.seatsPaidFor ?? 30);
+  // Seats that cost nothing more: what the plan includes, or what an edited event already has.
+  const { summary } = usePlan();
+  const included = summary?.peoplePerNewEvent ?? FREE_SEATS;
+  const paidFor = draft.seatsPaidFor ?? included;
 
   return (
     <div className="space-y-6">
@@ -327,12 +331,12 @@ export default function EventDetails({
             inputMode="numeric"
             value={draft.capacity}
             onChange={(e) => update("capacity", e.target.value)}
-            placeholder="Spots (30 included)"
+            placeholder={`Spots (${paidFor} included)`}
           />
         </FieldRow>
         {Number.isInteger(Number(draft.capacity)) && Number(draft.capacity) > paidFor && (
           <p className="-mt-1 px-1 text-xs text-muted-foreground">
-            {paidFor > 30 ? `${paidFor} spots are already covered.` : "30 spots are included."}{" "}
+            {paidFor} spots are included.{" "}
             <span className="font-semibold text-foreground">
               {Number(draft.capacity) - paidFor} extra × ₦100 = ₦
               {((Number(draft.capacity) - paidFor) * 100).toLocaleString("en-NG")}
