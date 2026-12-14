@@ -6,6 +6,7 @@ import { useRef, type ReactNode } from "react";
 import {
   ArrowLeft,
   Banknote,
+  ChartColumn,
   CreditCard,
   Gavel,
   LayoutDashboard,
@@ -33,6 +34,7 @@ const GROUPS: { title?: string; items: [Tab, string, LucideIcon][] }[] = [
   {
     title: "Money",
     items: [
+      ["revenue", "Revenue", ChartColumn],
       ["payouts", "Payout reviews", Banknote],
       ["orders", "Orders", ReceiptText],
       ["payments", "Payments", CreditCard],
@@ -63,7 +65,11 @@ function countsFrom(n: AdminOverview["needsAttention"]): Counts {
   return {
     payouts: n.payoutChangesToReview,
     orders: n.ordersInManualReview + n.ordersRefundPending,
-    payments: n.duplicatePaymentsToRefund + n.paymentsPendingOverAnHour,
+    payments:
+      n.duplicatePaymentsToRefund +
+      n.paymentsPendingOverAnHour +
+      (n.paidNotApplied ?? 0) +
+      (n.paymentMismatches ?? 0),
     refunds: n.refundsPending + (n.refundsNeedAttention ?? 0),
     disputes: (n.disputesOpen ?? 0) + (n.disputesToReview ?? 0) + (n.entitlementsToDecide ?? 0),
     webhooks: n.failedWebhooks + n.unmatchedWebhooks,

@@ -53,7 +53,7 @@ themeImage?: string;
   onlineReleasedAt?: string;
   /** Paid events: ticket types to create with the event (sent after it exists). */
   ticketTypes?: TicketTypeInput[];
-  /** Editing only: seats already covered (30 included + any bought). Display, never sent. */
+  /** Editing only: seats already covered (included + any bought). Display, never sent. */
   seatsPaidFor?: number;
 };
 

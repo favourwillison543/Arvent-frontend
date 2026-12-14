@@ -70,6 +70,18 @@ const EVENT_ACTIONS: [EventAction, string][] = [
   ["archive", "Archive"],
 ];
 
+/** Only what would change something: the API refuses the rest. */
+function actionsFor(e: AdminOrganizerDetail["events"][number]) {
+  const open: Record<EventAction, boolean> = {
+    hold: !e.adminHoldAt,
+    "release-hold": !!e.adminHoldAt,
+    unpublish: e.status === "published",
+    cancel: e.status !== "cancelled",
+    archive: !e.archivedAt,
+  };
+  return EVENT_ACTIONS.filter(([action]) => open[action]);
+}
+
 function OrganizerDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const refresh = useRefresh();
   const query = useQuery({
@@ -167,7 +179,7 @@ function OrganizerDialog({ id, onClose }: { id: string; onClose: () => void }) {
                     }
                   >
                     <option value="">Action…</option>
-                    {EVENT_ACTIONS.map(([value, text]) => (
+                    {actionsFor(e).map(([value, text]) => (
                       <option key={value} value={value}>
                         {text}
                       </option>

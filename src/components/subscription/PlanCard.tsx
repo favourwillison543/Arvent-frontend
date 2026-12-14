@@ -52,6 +52,9 @@ export default function PlanCard({
 
       <dl className="mt-4 flex-1">
         <Row label="New events a month">{plan.monthlyEvents}</Row>
+        {plan.peoplePerEvent !== undefined && (
+          <Row label="People per event">{plan.peoplePerEvent}</Row>
+        )}
         <Row label="Memories photos per event">{plan.memoriesPhotosPerEvent}</Row>
         {FEATURES.map((f) => (
           <Row key={f} label={FEATURE_LABEL[f]}>

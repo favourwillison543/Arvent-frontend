@@ -12,6 +12,7 @@ import { describeError } from "@/lib/http/errorMessage";
 import AdminShell from "./AdminShell";
 import { tabHref, toTab } from "./kit";
 import { Overview, Funnel } from "./OverviewTab";
+import { FinanceReport } from "./FinanceTab";
 import { PayoutReviews } from "./PayoutReviewsTab";
 import { Organizers } from "./OrganizersTab";
 import { Orders, Payments, Refunds } from "./CommerceTabs";
@@ -96,6 +97,7 @@ export default function AdminPage({ consoleKey }: { consoleKey: string }) {
           {overview.data.funnel && <Funnel data={overview.data.funnel} />}
         </>
       )}
+      {tab === "revenue" && <FinanceReport />}
       {tab === "payouts" && <PayoutReviews />}
       {tab === "organizers" && <Organizers />}
       {tab === "orders" && <Orders />}

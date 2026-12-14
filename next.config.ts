@@ -26,6 +26,20 @@ const nextConfig: NextConfig = {
   // — which then fails `tsc` with syntax errors in files nobody wrote. Set
   // `NEXT_DIST_DIR=.next-build` to build beside a running dev server instead.
   distDir: process.env.NEXT_DIST_DIR?.trim() || ".next",
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // No other site may put Arvent in a frame and trick someone into pressing "Pay".
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

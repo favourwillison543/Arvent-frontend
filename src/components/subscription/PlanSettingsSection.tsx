@@ -31,13 +31,20 @@ export default function PlanSettingsSection() {
         ) : error || !summary ? (
           <p className="text-sm text-muted-foreground">We couldn’t load your plan right now.</p>
         ) : (
-          <UsageMeter
-            label="New events this period"
-            used={summary.events.used}
-            limit={summary.events.limit}
-            unit="events"
-            note={`Resets on ${longDay(summary.events.resetsAt)}.`}
-          />
+          <>
+            <UsageMeter
+              label="New events this period"
+              used={summary.events.used}
+              limit={summary.events.limit}
+              unit="events"
+              note={`Resets on ${longDay(summary.events.resetsAt)}.`}
+            />
+            <p className="mt-4 text-sm text-muted-foreground">
+              Each new event holds{" "}
+              {summary.peoplePerNewEvent !== undefined && `${summary.peoplePerNewEvent} people and `}
+              {summary.memoriesPhotosPerNewEvent} Memories photos.
+            </p>
+          </>
         )}
       </div>
     </section>

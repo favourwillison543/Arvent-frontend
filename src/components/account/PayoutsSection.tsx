@@ -60,7 +60,7 @@ export default function PayoutsSection() {
       <SectionHeader
         className="max-w-xl"
         title="Payouts"
-        description="The bank account your ticket sales are settled to, directly, on the settlement schedule. You receive 96% of each order’s ticket subtotal; Arvent’s share is 4%, and payment processing is paid from Arvent’s share, not yours. Arvent never holds your money."
+        description="The bank account your ticket sales are settled to, directly, on the settlement schedule. Arvent never holds your money. You see the fee before you agree to it."
       />
 
       {!user ? null : !verified ? (

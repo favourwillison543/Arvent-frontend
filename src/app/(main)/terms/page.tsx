@@ -86,21 +86,20 @@ export default function TermsPage() {
           </p>
           <ul className="list-disc space-y-1.5 pl-5">
             <li>
-              <span className="font-semibold text-foreground">Your share: 96%</span>{" "}
-              of each order&apos;s ticket subtotal, settled by Paystack to your payout
-              account on its settlement schedule. Arvent never holds your money.
+              <span className="font-semibold text-foreground">Your proceeds:</span>{" "}
+              Paystack settles them to your payout account on its settlement
+              schedule. Arvent never holds your money.
             </li>
             <li>
-              <span className="font-semibold text-foreground">Arvent&apos;s share: 4%</span>{" "}
-              of each order&apos;s ticket subtotal, received through Paystack&apos;s
-              split payment. Paystack deducts its processing fee from Arvent&apos;s
-              portion, so Arvent keeps less than 4%. The fee is never an extra
-              deduction from your 96%.
+              <span className="font-semibold text-foreground">Arvent&apos;s fee:</span>{" "}
+              a percentage of ticket sales, shown to you for agreement before you add
+              a payout account. Paystack&apos;s processing fee comes out of
+              Arvent&apos;s fee, never out of your proceeds.
             </li>
             <li>
               <span className="font-semibold text-foreground">Arvent service charge:</span>{" "}
               a separate ₦100 per paid order, paid by the buyer on top of the tickets.
-              It is Arvent&apos;s charge, not Paystack&apos;s fee, and not part of the 4%.
+              It is Arvent&apos;s charge, not Paystack&apos;s fee.
               It may not apply to small orders; checkout always shows whether it does
               before anyone pays. It is not part of your proceeds.
             </li>
@@ -114,7 +113,7 @@ export default function TermsPage() {
         <LegalSection title="Plans and add-ons">
           <p>
             Free, Plus and Pro set how many new events you can create each month and
-            how many Memories photos each new event holds. Prices are shown on the
+            how many people and Memories photos each new event holds. Prices are shown on the
             plans page before you pay. Paid plans last one month and don&apos;t renew
             automatically; if you don&apos;t renew, you move back to Free and nothing you
             made is deleted.

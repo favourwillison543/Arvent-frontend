@@ -1,13 +1,14 @@
 "use client";
 
 import Select from "@/components/ui/Select";
+import { usePlan } from "@/hooks/usePlan";
 import { Toggle } from "./controls";
 import type { EventDraft, Update } from "./draft";
 
 /**
- * Memories settings. The photo allowance isn't a choice: every event gets 20
- * photos (2 MB each), and the organiser adds packs of 100 or 300 from the
- * event whenever they like, so there is nothing here to cap or clamp.
+ * Memories settings. The photo allowance isn't a choice: the organiser's plan
+ * sets it (2 MB each), and they add packs of 100 or 300 from the event
+ * whenever they like, so there is nothing here to cap or clamp.
  */
 export default function MemoriesSettings({
   draft,
@@ -16,6 +17,10 @@ export default function MemoriesSettings({
   draft: EventDraft;
   update: Update;
 }) {
+  const { summary } = usePlan();
+  // Editing: what the event has. Creating: what the plan gives.
+  const photos = draft.memoriesPhotoLimit ?? summary?.memoriesPhotosPerNewEvent;
+
   return (
     <section className="border-t border-border pt-5" aria-labelledby="memories-settings-title">
       <h3 id="memories-settings-title" className="text-sm font-semibold">
@@ -56,7 +61,7 @@ export default function MemoriesSettings({
           </Select>
 
           <p className="text-2xs leading-relaxed text-muted-foreground">
-            20 photos are included, shared by all guests, up to 2 MB each. Need more? Add 100
+            {photos ? `${photos} photos are` : "Your plan’s photos are"} included, shared by all guests, up to 2 MB each. Need more? Add 100
             or 300 photos from the event any time, before or during the event.
           </p>
         </div>

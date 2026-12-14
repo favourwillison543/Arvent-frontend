@@ -6,11 +6,13 @@ import {
   publishEvent,
   readEventId,
 } from "@/lib/api/events";
+import { getMyPlan } from "@/lib/api/plans";
 import { uploadEventImage } from "@/lib/api/uploads";
 import { ApiError } from "@/lib/http/errors";
 import type { EventDraft } from "@/components/create-event/draft";
 import type { CreateEventInput, Event } from "@/lib/types/event";
 import { eventKeys, usePublishEvent } from "@/hooks/useEvents";
+import { planKeys } from "@/hooks/usePlan";
 
 /**
  * The wizard's draft → `CreateEventInput` (PRD §4.1).
@@ -108,7 +110,7 @@ function memorySettings(draft: EventDraft): Partial<CreateEventInput> {
       ? {}
       : { memoriesAccess: draft.memoriesAccess }),
     // Photo and storage limits are never sent: the API sets them from the
-    // event's photo allowance (20 included + packs bought).
+    // event's photo allowance (the plan's + packs bought).
     ...(draft.memoriesPhotosPerGuest === undefined
       ? {}
       : { memoriesPhotosPerGuest: draft.memoriesPhotosPerGuest }),
@@ -163,8 +165,8 @@ function withPublished(base: Event, body: unknown): Event {
   return { ...base, ...patch, id: base.id };
 }
 
-/** Seats every event includes; the API enforces the same number. */
-export const INCLUDED_SEATS = 30;
+/** Until the plan has loaded: what Free includes. The API decides and enforces the real number. */
+export const FREE_SEATS = 30;
 
 export function useCreateDraftEvent() {
   const queryClient = useQueryClient();
@@ -173,9 +175,14 @@ export function useCreateDraftEvent() {
   const createMutation = useMutation({
     mutationFn: async (draft: EventDraft) => {
       const imageUrl = await resolveImageUrl(draft.image);
-      // 30 seats come with every event; more are bought once it exists (§3.2).
+      // The organiser's plan sets how many seats come with the event; more are
+      // bought once it exists (§3.2).
+      const included = await queryClient
+        .fetchQuery({ queryKey: planKeys.me, queryFn: getMyPlan, staleTime: 30_000 })
+        .then((plan) => plan.peoplePerNewEvent ?? FREE_SEATS)
+        .catch(() => FREE_SEATS);
       const input = toCreateEventInput(draft, imageUrl);
-      if (input.capacity && input.capacity > INCLUDED_SEATS) input.capacity = INCLUDED_SEATS;
+      if (input.capacity && input.capacity > included) input.capacity = included;
       const created = await createEvent(input);
       const id = readEventId(created);
 

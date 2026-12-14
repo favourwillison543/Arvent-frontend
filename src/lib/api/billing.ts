@@ -281,11 +281,6 @@ export type CreateOrderInput = {
 export type SalesSummary = {
   currency: string;
   grossSalesKobo: number;
-  /** Arvent's 4% share. Paystack's processing fee is paid from it, not from the organiser's 96%. */
-  commissionKobo: number;
-  commissionRate: string;
-  /** Arvent's separate service charge, paid by buyers on top of tickets; not the organiser's. */
-  buyerChargesKobo: number;
   refundedKobo: number;
   refundsCount: number;
   estimatedProceedsKobo: number;
@@ -321,9 +316,7 @@ export type OrderRow = {
   purchaserEmail: string;
   tickets: number;
   subtotalKobo: number;
-  buyerChargeKobo: number;
   totalKobo: number;
-  commissionKobo: number;
   createdAt: string;
   paidAt: string | null;
   manualReviewReason: string | null;
@@ -367,8 +360,11 @@ export const ticketing = {
 export const checkout = {
   types: (slug: string) =>
     http.get<{ ticketTypes: PublicTicketType[] }>(`/public/events/${slug}/ticket-types`),
-  createOrder: (slug: string, input: CreateOrderInput) =>
-    http.post<{ order: TicketOrder }>(`/public/events/${slug}/orders`, input),
+  /** `key`: one per intent (`createIntent`), so a retry never makes a second order. */
+  createOrder: (slug: string, input: CreateOrderInput, key: string) =>
+    http.post<{ order: TicketOrder }>(`/public/events/${slug}/orders`, input, {
+      headers: { "Idempotency-Key": key },
+    }),
   pay: (orderRef: string) =>
     http.post<{ authorizationUrl: string; paymentReference: string; expiresAt: string }>(
       `/public/orders/${orderRef}/payments`,
