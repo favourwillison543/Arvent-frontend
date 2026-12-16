@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Check, Link2 } from "lucide-react";
+import { ArrowUpRight, Check, Link2, Palette } from "lucide-react";
 
 import { useState } from "react";
 import { useParams } from "next/navigation";
@@ -10,7 +10,10 @@ import { DASH_WRAP } from "@/components/event-dashboard/gutters";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { useEvent } from "@/hooks/useEvent";
 import { useEventMemories } from "@/hooks/useMemories";
+import { usePlan } from "@/hooks/usePlan";
+import CustomiseGalleryDialog from "./CustomiseGalleryDialog";
 import { MemoryGallery } from "./MemoryGallery";
+import { toGalleryPhoto, toGalleryStyle } from "./toGalleryPhoto";
 import { BuyPhotosDialog, useEventUsage } from "@/components/usage/UsageCard";
 
 /**
@@ -48,9 +51,11 @@ async function copyText(value: string) {
 export default function OrganizerMemoriesPage() {
   const { id } = useParams<{ id: string }>();
   const { event, isLoading: eventLoading } = useEvent(String(id));
-  const { gallery, isLoading, updateSettings, deleteMemory } = useEventMemories(String(id));
+  const { gallery, isLoading, updateSettings, deleteMemory, saveStyle } = useEventMemories(String(id));
   const { data: usageData } = useEventUsage(String(id));
+  const { summary: plan } = usePlan();
   const [buying, setBuying] = useState(false);
+  const [customising, setCustomising] = useState(false);
   const [share, setShare] = useState<{ state: "idle" | "copied" | "manual"; url: string }>({
     state: "idle",
     url: "",
@@ -114,13 +119,8 @@ export default function OrganizerMemoriesPage() {
       )}
       <MemoryGallery
         eventName={event.name}
-        photos={gallery.photos.map((photo) => ({
-          id: photo.id,
-          src: photo.url,
-          name: photo.fileName,
-          size: photo.sizeBytes,
-          uploadedBy: photo.uploadedBy,
-        }))}
+        photos={gallery.photos.map(toGalleryPhoto)}
+        style={toGalleryStyle(gallery.style)}
         mode="organizer"
         canContribute={enabled}
         contributionsEnabled={enabled}
@@ -154,6 +154,11 @@ export default function OrganizerMemoriesPage() {
               {share.state === "copied" ? "Link copied" : "Copy memories link"}
             </Button>
             {!event.archivedAt && (
+              <Button onClick={() => setCustomising(true)} disabled={!plan} variant="outline" className="shrink-0">
+                <Palette className="size-4" aria-hidden /> Customise
+              </Button>
+            )}
+            {!event.archivedAt && (
               <Button
                 onClick={() => setBuying(true)}
                 disabled={!usageData?.paymentsAvailable}
@@ -171,6 +176,17 @@ export default function OrganizerMemoriesPage() {
           void updateSettings(settings);
         }}
       />
+
+      {customising && plan && (
+        <CustomiseGalleryDialog
+          eventName={event.name}
+          photos={gallery.photos}
+          style={gallery.style}
+          included={!!plan.features.customisable_memories}
+          onSave={saveStyle}
+          onClose={() => setCustomising(false)}
+        />
+      )}
 
       {buying && usageData && (
         <BuyPhotosDialog eventId={event.id} usage={usageData} onClose={() => setBuying(false)} />

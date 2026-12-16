@@ -9,6 +9,7 @@ import {
 import { uploadMomentImage } from "@/lib/api/uploads";
 import { ApiError } from "@/lib/http/errors";
 import { demoMoment } from "@/components/moments/data";
+import { loadError } from "@/lib/http/queryState";
 
 
 export const momentKeys = {
@@ -30,7 +31,7 @@ export function useMoments(params?: GetMomentsParams) {
     // silently empty wall.
     moments: query.data?.items ?? [],
     loading: query.isLoading,
-    error: query.error,
+    error: loadError(query),
     refetch: query.refetch,
   };
 }

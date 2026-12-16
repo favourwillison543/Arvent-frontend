@@ -7,6 +7,7 @@ import { endpoints } from "@/lib/api/endpoints";
 import { refreshSession } from "@/lib/auth/refresh";
 import { notifySessionExpired } from "@/lib/auth/sessionEvents";
 import { API_PROXY_PATH } from "@/lib/config/api";
+import { checkConnection, isUnanswered, reportReachable } from "@/lib/http/connection";
 import { ApiError, SESSION_ERROR_CODES } from "@/lib/http/errors";
 import { toApiError } from "@/lib/http/problem";
 
@@ -111,12 +112,17 @@ async function request<T>(
       },
     });
 
+    reportReachable();
+
     return assertJson(response.data, endpoint);
   } catch (error) {
     // Every failure is one RFC 7807 document (or the absence of a response).
     // Mapping happens once, in `problem.ts`, so that a screen which says
     // "describeError(error)" gets the API's own sentence.
     if (axios.isAxiosError(error)) {
+      if (!isUnanswered(error.response)) reportReachable();
+      else if (!axios.isCancel(error)) void checkConnection();
+
       // The API rejected the request before touching any state, so replaying it
       // after a refresh is safe even for a POST — and it is the difference
       // between "session restored" and "signed out mid-edit".
@@ -124,7 +130,16 @@ async function request<T>(
         !retried &&
         isExpiredSession(error.response, endpoint, Boolean(token))
       ) {
-        if (await refreshSession()) return request<T>(endpoint, options, true);
+        const refreshed = await refreshSession();
+
+        if (refreshed === "renewed") return request<T>(endpoint, options, true);
+
+        // Nobody answered the renewal, so nobody said the session is over. This
+        // is a connection failure, and the 401 must not read as an expiry.
+        if (refreshed === "unreachable") {
+          void checkConnection();
+          throw toApiError({ message: "The session could not be renewed: no answer from the API." }, endpoint);
+        }
 
         // Both cookies are gone. The request fails with the API's own words,
         // and the app is told once so it can ask for a log in where the person

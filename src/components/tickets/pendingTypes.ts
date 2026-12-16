@@ -1,3 +1,4 @@
+import { seatOptionFor } from "@/lib/utils/seatOptions";
 import { ticketing, type TicketTypeInput } from "@/lib/api/billing";
 
 /**
@@ -43,15 +44,15 @@ export function dropPending(eventId: string, name: string) {
 
 /**
  * The total seats the event must have for `extra` more tickets, or `null` when
- * buying wouldn't help: the event already owns enough seats, and its own guest
- * limit is what is set too low.
+ * buying wouldn't help: the event already owns enough seats (its own guest limit
+ * is what is set too low), or it would need more than an event can hold.
  */
 export function seatsNeeded(
   capacity: { committedSeats: number; authorisedCapacity: number },
   extra: number,
 ): number | null {
   const total = capacity.committedSeats + extra;
-  return total > capacity.authorisedCapacity ? total : null;
+  return seatOptionFor(total, capacity.authorisedCapacity) ? total : null;
 }
 
 /** Creates what it can, in order; keeps the rest. Returns how many were added. */

@@ -210,9 +210,16 @@ export default function TicketsPage() {
   ];
 
   return (
-    <div className="grid w-full items-start gap-6 text-foreground lg:grid-cols-12">
-      {/* Left: what is for sale and how it is selling. Right: getting live and the look. */}
-      <div className="min-w-0 space-y-6 lg:col-span-7">
+    <div className="w-full min-w-0 space-y-8 text-foreground">
+      {/* One wide column, so the tables have room: going live, what is for sale, how it sells, the look. */}
+        {draft && (
+          <PublishChecklist
+            checklist={checklist}
+            isPublishing={isPublishing}
+            readOnly={readOnly}
+            publish={publish}
+          />
+        )}
         {pendingLeft > 0 && !readOnly && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface px-4 py-3 text-sm">
             <p className="min-w-0 flex-1">
@@ -232,17 +239,6 @@ export default function TicketsPage() {
           setRemoving={setRemoving}
         />
         {!draft && <SalesPanel eventId={id} />}
-      </div>
-
-      <aside className="min-w-0 space-y-6 lg:col-span-5">
-        {draft && (
-          <PublishChecklist
-            checklist={checklist}
-            isPublishing={isPublishing}
-            readOnly={readOnly}
-            publish={publish}
-          />
-        )}
         <TicketLook
           eventId={id}
           draft={event.draft}
@@ -250,7 +246,6 @@ export default function TicketsPage() {
           readOnly={readOnly}
           onSaved={retry}
         />
-      </aside>
 
       {editing && (
         <TicketTypeDialog
@@ -267,7 +262,7 @@ export default function TicketsPage() {
         <BuySeatsDialog
           eventId={id}
           usage={seats.usage}
-          suggested={seats.total}
+          needed={seats.total}
           reason={
             seats.type
               ? `You need ${seats.total} seats in total for “${seats.type.name}”. We’ll add this ticket type for you after payment.`

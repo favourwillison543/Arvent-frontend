@@ -2,17 +2,18 @@ import { http } from "@/lib/http/client";
 
 export type PlanId = "free" | "plus" | "pro";
 export type PaidPlanId = Exclude<PlanId, "free">;
-export type PlanFeature = "enhanced_memories_gallery" | "bulk_memories_downloads" | "exportable_reports";
+export type PlanFeature = "customisable_memories" | "bulk_memories_downloads" | "exportable_reports";
 
-/** `GET /plans`: one entry per plan. Prices and limits come from the API, never from here. */
+/**
+ * `GET /plans`: one entry per plan. Prices and limits come from the API, never
+ * from here. Guest capacity is not a plan benefit: it is bought per event.
+ */
 export type PlanCatalogEntry = {
   id: PlanId;
   name: string;
   monthlyPriceKobo: number;
   monthlyEvents: number;
   memoriesPhotosPerEvent: number;
-  /** People each new event holds before extra seats are bought. Optional: older API versions don't send it. */
-  peoplePerEvent?: number;
   features: Record<PlanFeature, boolean>;
 };
 
@@ -30,8 +31,6 @@ export type PlanSummary = {
   expired: { plan: PlanId; endedAt: string } | null;
   events: { used: number; limit: number; remaining: number; periodStart: string; resetsAt: string };
   memoriesPhotosPerNewEvent: number;
-  /** Optional: older API versions don't send it. */
-  peoplePerNewEvent?: number;
   /** Largest Memories storage this organiser may choose for one new event. */
   memoriesStorageBytes: number;
   moments: { count: number };

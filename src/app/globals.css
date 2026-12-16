@@ -574,10 +574,8 @@ select option {
   black sheet. They are direct children of the themed root, so one rule removes
   them without touching the content.
 
-  `[data-pass-sheet]` is the pass card itself. It is forced to paper colours
-  because a pass on a dark theme would otherwise save as a black rectangle; the
-  status chips and the reference keep their own colours through
-  `print-color-adjust`.
+  `[data-pass-sheet]` is the pass card itself. It prints in the event's colours,
+  like a ticket, and is never split over two pages.
 */
 @media print {
   @page {
@@ -594,12 +592,6 @@ select option {
   }
 
   [data-pass-sheet] {
-    border: 1px solid #d4d0c6 !important;
-    border-radius: 12px;
-    background: #fff !important;
-    color: #1a1a2e !important;
-    box-shadow: none !important;
-    backdrop-filter: none !important;
     break-inside: avoid;
   }
 
@@ -607,20 +599,5 @@ select option {
   [data-pass-sheet] * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-  }
-
-  [data-pass-sheet] .ev-faint {
-    color: #6b6659 !important;
-  }
-
-  [data-pass-sheet] .ev-muted {
-    color: #4a463c !important;
-  }
-
-  /* The guest's own block is brand-tinted on screen; on paper it becomes the
-     warm sheet tone so a lime wash never covers a third of the page. */
-  [data-pass-sheet] [data-pass-tint] {
-    background: #f7f4eb !important;
-    border-color: #e4e0d6 !important;
   }
 }

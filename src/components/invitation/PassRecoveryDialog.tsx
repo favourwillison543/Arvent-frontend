@@ -2,32 +2,71 @@
 
 import { useId, useState, type FormEvent } from "react";
 
-import { requestPassRecoveryCode, verifyPassRecoveryCode } from "@/lib/api/public";
+import {
+  requestPassRecoveryCode,
+  requestTicketAccessCode,
+  verifyPassRecoveryCode,
+  verifyTicketAccessCode,
+} from "@/lib/api/public";
 import { describeError } from "@/lib/http/errorMessage";
 import type { Guest } from "@/lib/types/guest";
 import { rememberGuestSlug } from "@/lib/utils/guestSlug";
 import { Icon } from "@/components/ui/Icon";
 
+/** The two ways in. Same steps, different reference and different words. */
+const KINDS = {
+  pass: {
+    eyebrow: "Already replied?",
+    title: "Access my guest pass",
+    intro: "Enter the reference on your guest pass. We’ll email a code to the address you RSVP’d with.",
+    label: "Pass reference",
+    placeholder: "K7M2-P9QX",
+    pattern: "[0-9A-Za-z]{4}-?[0-9A-Za-z]{4}",
+    hint: "The reference on your guest pass, like K7M2-P9QX",
+    sent: "If that reference is on the guest list, a 6-digit code is on its way to the email on the RSVP. It expires in 10 minutes.",
+    open: "Open my pass",
+    request: requestPassRecoveryCode,
+    verify: verifyPassRecoveryCode,
+  },
+  ticket: {
+    eyebrow: "Have a ticket?",
+    title: "Access as a guest",
+    intro: "Enter the reference on your ticket, or the order reference from your email. We’ll send a code to the address that bought it.",
+    label: "Ticket or order reference",
+    placeholder: "7K2P9-XQ4M3",
+    pattern: "[0-9A-Za-z][0-9A-Za-z \\-]{8,22}",
+    hint: "Like 7K2P9-XQ4M3, or AO-7K2P9-XQ4M3 for an order",
+    sent: "If that reference belongs to a valid ticket for this event, a 6-digit code is on its way to the email that bought it. It expires in 10 minutes.",
+    open: "Open the guest page",
+    request: requestTicketAccessCode,
+    verify: verifyTicketAccessCode,
+  },
+} as const;
+
 /**
- * "Access my guest pass" on a new phone or browser.
+ * "Access my guest pass" on a new phone or browser, and "Have a ticket? Access
+ * as a guest" for someone who bought a ticket.
  *
- * 1. The guest types the reference printed on their pass (`K7M2-P9QX`).
- * 2. The API emails a 6-digit code to the address on their RSVP — never to one
- *    typed here, and the answer is the same whether or not the reference exists.
- * 3. The code signs this device in; the invitation then shows their saved RSVP,
- *    pass, reconfirmation and arrival buttons like on the original device.
+ * 1. The guest types the reference printed on their pass or ticket.
+ * 2. The API emails a 6-digit code to the address on the RSVP or order — never to
+ *    one typed here, and the answer is the same whether or not the reference exists.
+ * 3. The code signs this device in for this event with the API's httpOnly cookie;
+ *    the invitation then shows them as a guest.
  */
 export function PassRecoveryDialog({
+  kind = "pass",
   slug,
   open,
   onClose,
   onRecovered,
 }: {
+  kind?: keyof typeof KINDS;
   slug: string;
   open: boolean;
   onClose: () => void;
   onRecovered: (guest: Guest) => void;
 }) {
+  const words = KINDS[kind];
   const refId = useId();
   const codeId = useId();
   const [step, setStep] = useState<"reference" | "code">("reference");
@@ -50,7 +89,7 @@ export function PassRecoveryDialog({
     setBusy(true);
     setError("");
     try {
-      await requestPassRecoveryCode(slug, reference.trim());
+      await words.request(slug, reference.trim());
       setStep("code");
     } catch (cause) {
       setError(describeError(cause, "We couldn’t send a code. Try again in a minute."));
@@ -64,7 +103,7 @@ export function PassRecoveryDialog({
     setBusy(true);
     setError("");
     try {
-      const guest = await verifyPassRecoveryCode(slug, reference.trim(), code.trim());
+      const guest = await words.verify(slug, reference.trim(), code.trim());
       rememberGuestSlug(slug);
       onRecovered(guest);
       close();
@@ -83,16 +122,16 @@ export function PassRecoveryDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Access my guest pass"
+        aria-label={words.title}
         className="ev-panel w-full max-w-md rounded-panel px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="ev-faint text-2xs font-semibold uppercase tracking-[0.16em]">
-              Already replied?
+              {words.eyebrow}
             </p>
-            <h2 className="mt-1 font-display text-xl font-bold">Access my guest pass</h2>
+            <h2 className="mt-1 font-display text-xl font-bold">{words.title}</h2>
           </div>
           <button
             type="button"
@@ -106,21 +145,19 @@ export function PassRecoveryDialog({
 
         {step === "reference" ? (
           <form className="mt-4 flex flex-col gap-3" onSubmit={requestCode}>
-            <p className="ev-muted text-sm">
-              Enter the reference on your guest pass. We’ll email a code to the address you
-              RSVP’d with.
-            </p>
+            <p className="ev-muted text-sm">{words.intro}</p>
             <div className="flex flex-col gap-0.5">
               <label htmlFor={refId} className="ev-rsvp-label">
-                Pass reference
+                {words.label}
               </label>
               <input
                 id={refId}
                 className="ev-field uppercase tracking-[0.12em]"
-                placeholder="K7M2-P9QX"
+                placeholder={words.placeholder}
                 autoComplete="off"
                 required
-                pattern="[0-9A-Za-z]{4}-?[0-9A-Za-z]{4}"
+                pattern={words.pattern}
+                title={words.hint}
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
               />
@@ -129,10 +166,7 @@ export function PassRecoveryDialog({
           </form>
         ) : (
           <form className="mt-4 flex flex-col gap-3" onSubmit={verify}>
-            <p className="ev-muted text-sm">
-              If that reference is on the guest list, a 6-digit code is on its way to the email
-              on the RSVP. It expires in 10 minutes.
-            </p>
+            <p className="ev-muted text-sm">{words.sent}</p>
             <div className="flex flex-col gap-0.5">
               <label htmlFor={codeId} className="ev-rsvp-label">
                 Code
@@ -149,7 +183,7 @@ export function PassRecoveryDialog({
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               />
             </div>
-            <Footer busy={busy} error={error} label="Open my pass" />
+            <Footer busy={busy} error={error} label={words.open} />
             <button
               type="button"
               className="ev-muted text-xs underline underline-offset-2"

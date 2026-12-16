@@ -8,6 +8,7 @@ import {
   startReconfirmation,
 } from "@/lib/api/reconfirmation";
 import { describeError } from "@/lib/http/errorMessage";
+import { isFirstLoad, loadError } from "@/lib/http/queryState";
 import type { StartReconfirmationInput } from "@/lib/types/reconfirmation";
 
 /**
@@ -50,23 +51,26 @@ export function useReconfirmation(eventId: string) {
     },
   });
 
+  const error = loadError(attendanceQuery);
+  const rosterError = loadError(rosterQuery);
+
   return {
     // `getAttendance` guarded the summary itself, so the panel can trust it.
     attendance: attendanceQuery.data,
-    isLoading: attendanceQuery.isLoading,
-    error: attendanceQuery.error,
+    isLoading: isFirstLoad(attendanceQuery),
+    error,
     /** Ready-to-show sentence, so the panel never prints a status code. */
-    errorMessage: attendanceQuery.error
+    errorMessage: error
       ? describeError(
-          attendanceQuery.error,
+          error,
           "We couldn't load reconfirmation. Please try again.",
         )
       : undefined,
 
     roster: rosterQuery.data,
     isLoadingRoster: rosterQuery.isLoading,
-    rosterError: rosterQuery.error
-      ? describeError(rosterQuery.error, "We couldn't load the guests' answers.")
+    rosterError: rosterError
+      ? describeError(rosterError, "We couldn't load the guests' answers.")
       : undefined,
 
     startReconfirmation: startMutation.mutateAsync,

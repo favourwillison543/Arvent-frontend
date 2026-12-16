@@ -51,7 +51,7 @@ const LOCKED =
 
 /** The API's own words for EVENT_FULL, so the page and a refused RSVP say the same thing. */
 export const EVENT_FULL =
-  "This event has reached its guest capacity and RSVPs are closed.";
+  "This event has reached its guest capacity. RSVPs are now closed.";
 
 function FullNotice({ onSelect }: Pick<PanelProps, "onSelect">) {
   return (

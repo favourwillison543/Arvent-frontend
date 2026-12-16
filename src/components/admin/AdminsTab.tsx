@@ -5,12 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import Button from "@/components/ui/Button";
+import { DataTable, Sub, usePages } from "@/components/ui/DataTable";
 import Input from "@/components/ui/Input";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { admin, type AdminRequest, type AdminUser } from "@/lib/api/admin";
 import { describeError } from "@/lib/http/errorMessage";
 
-import { ReasonDialog, Row, useRefresh, when } from "./kit";
+import { ReasonDialog, Status, useRefresh, when } from "./kit";
 
 /**
  * Who can use operations. Only admins see this. A new admin needs a verified,
@@ -25,6 +26,7 @@ export function Admins({ myEmail }: { myEmail: string }) {
   const [promoting, setPromoting] = useState(false);
   const [revoking, setRevoking] = useState<AdminUser | null>(null);
   const items = query.data?.items ?? [];
+  const { rows, pager } = usePages("Admins", items, 25);
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
   return (
@@ -60,22 +62,30 @@ export function Admins({ myEmail }: { myEmail: string }) {
       {query.isLoading ? (
         <SkeletonRows count={2} />
       ) : (
-        <ul className="divide-y divide-border rounded-panel border border-border bg-surface">
-          {items.map((a) => (
-            <Row
-              key={a.id}
-              title={`${a.name}${a.email === myEmail ? " (you)" : ""}${a.isOwner ? " · Owner" : ""}`}
-              meta={`${a.email} · since ${when(a.createdAt)}${a.suspendedAt ? " · suspended" : ""}`}
-              actions={
-                !a.isOwner && (
-                  <Button size="sm" variant="ghost" disabled={items.length <= 1} onClick={() => setRevoking(a)}>
-                    Remove admin
-                  </Button>
-                )
-              }
-            />
-          ))}
-        </ul>
+        <div>
+          <DataTable
+            label="Admins"
+            rows={rows}
+            columns={[
+              {
+                header: "Name",
+                wrap: true,
+                cell: (a) => <>{a.name}{a.email === myEmail ? " (you)" : ""}<Sub>{a.email}</Sub></>,
+              },
+              { header: "Role", cell: (a) => (a.isOwner ? "Owner" : "Admin") },
+              { header: "Account since", cell: (a) => when(a.createdAt) },
+              { header: "Account", cell: (a) => <Status value={a.suspendedAt ? "suspended" : "active"} /> },
+            ]}
+            actions={(a) =>
+              a.isOwner ? null : (
+                <Button size="sm" variant="ghost" disabled={items.length <= 1} onClick={() => setRevoking(a)}>
+                  Remove admin
+                </Button>
+              )
+            }
+          />
+          {pager}
+        </div>
       )}
       {items.length === 1 && !items[0].isOwner && (
         <p className="text-xs text-muted-foreground">The last admin can’t be removed. Add someone else first.</p>

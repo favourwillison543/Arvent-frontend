@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { limitVisitor } from "@/lib/http/rateLimit";
+
 export const runtime = "nodejs";
 
 type PixabayHit = {
@@ -10,6 +12,9 @@ type PixabayHit = {
 };
 
 export async function GET(request: Request) {
+  const stopped = limitVisitor(request, "pixabay-search", 30);
+  if (stopped) return stopped;
+
   const key = process.env.PIXABAY_API_KEY;
   const base = process.env.PIXABAY_API_URL || "https://pixabay.com/api/";
 
@@ -22,7 +27,8 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") || "").trim().slice(0, 100);
-  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  // Pixabay serves at most 500 results, which is 11 pages of 48.
+  const page = Math.min(11, Math.max(1, Math.trunc(Number(searchParams.get("page"))) || 1));
 
   if (!q) {
     return NextResponse.json({ total: 0, images: [] });
@@ -47,17 +53,20 @@ export async function GET(request: Request) {
   url.searchParams.set("page", String(page));
 
   // Pixabay asks for results to be cached for 24 hours.
-  const res = await fetch(url, { next: { revalidate: 86400 } });
+  const res = await fetch(url, {
+    next: { revalidate: 86400 },
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => null);
 
-  if (!res.ok) {
+  if (!res?.ok) {
     return NextResponse.json(
       {
         error:
-          res.status === 429
+          res?.status === 429
             ? "Too many searches, try again in a minute."
             : "Search failed.",
       },
-      { status: res.status === 429 ? 429 : 502 },
+      { status: res?.status === 429 ? 429 : 502 },
     );
   }
 

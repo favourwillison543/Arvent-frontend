@@ -9,30 +9,16 @@ import { toast } from "sonner";
 import Button from "@/components/ui/Button";
 import FloatingBar from "@/components/ui/FloatingBar";
 import Input from "@/components/ui/Input";
+import type { MemoryLayout } from "@/lib/types/memory";
+import { fitPhoto } from "@/lib/utils/fitPhoto";
+
+import GalleryPhotos, { photoLabel, type MemoryPhoto } from "./GalleryPhotos";
 
 const MAX_PHOTO_SIZE = 2 * 1024 * 1024;
-
-export type MemoryPhoto = {
-  id: string;
-  src: string;
-  name: string;
-  size: number;
-  uploadedBy: string;
-};
 
 function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(0)} MB`;
-}
-
-/**
- * The gallery's own words for a photo. The public answer does not always carry
- * `fileName`, and `next/image` refuses an empty `alt` ("Image is missing
- * required alt property"), so a nameless photo gets a sentence that still
- * describes it instead of nothing.
- */
-function photoLabel(photo: MemoryPhoto, eventName: string) {
-  return photo.name?.trim() || `Photo shared in ${eventName}`;
 }
 
 /**
@@ -55,6 +41,7 @@ export function MemoryGallery({
   photoLimit = 0,
   photoCount,
   photosPerGuest = 1,
+  style,
   toolbar,
   onSettingsChange,
   onDelete,
@@ -73,6 +60,13 @@ export function MemoryGallery({
   /** Photos in the whole album (the API's `usage.photoCount`); falls back to the page. */
   photoCount?: number;
   photosPerGuest?: 1 | 2;
+  /** The host's own look; without one the gallery is the standard grid. */
+  style?: {
+    layout: MemoryLayout;
+    title: string | null;
+    message: string | null;
+    openingPhoto: MemoryPhoto | null;
+  } | null;
   /** Extra controls (preview link, copy link) that belong in the header row. */
   toolbar?: ReactNode;
   onSettingsChange?: (settings: { enabled: boolean; access: "invitees" | "public" }) => void;
@@ -95,6 +89,8 @@ export function MemoryGallery({
   /** `0`-`100` while the selected photos are being sent; `null` otherwise. */
   const [progress, setProgress] = useState<number | null>(null);
   const uploading = progress !== null;
+  /** Big photos are being made smaller. */
+  const [preparing, setPreparing] = useState(false);
   /* The batch is sent one photo at a time, so the percentage also says how many
      thumbnails have already left - those stop spinning. */
   const sent = uploading
@@ -116,29 +112,35 @@ export function MemoryGallery({
     ? Math.min(100, Math.round((usedPhotos / photoLimit) * 100))
     : 0;
 
-  function selectPhotos(event: ChangeEvent<HTMLInputElement>) {
+  async function selectPhotos(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     const valid: { file: File; src: string }[] = [];
     let rejected = "";
+    // Before any waiting, so choosing the same photo again still counts as a change.
+    event.target.value = "";
+    if (!files.length) return;
+    setPreparing(true);
 
     for (const file of files) {
-      if (!file.type.startsWith("image/")) {
+      // Some browsers give a HEIC photo no type at all.
+      if (!file.type.startsWith("image/") && !/\.hei[cf]$/i.test(file.name)) {
         rejected ||= "Choose image files to add to the gallery.";
         continue;
       }
-      if (file.size > MAX_PHOTO_SIZE) {
-        rejected ||= `${file.name} is larger than the 2 MB per-photo limit.`;
-        continue;
+      try {
+        const ready = await fitPhoto(file, MAX_PHOTO_SIZE);
+        valid.push({ file: ready, src: URL.createObjectURL(ready) });
+      } catch {
+        rejected ||= `${file.name} couldn’t be opened here. Try a JPEG or PNG copy of it.`;
       }
-      valid.push({ file, src: URL.createObjectURL(file) });
     }
 
     /* One message per selection, through the app's single toast stack: three
        oversized files are one problem, not three. */
     if (rejected) toast.error(rejected);
 
+    setPreparing(false);
     setPending(valid);
-    event.target.value = "";
   }
 
   async function addPhotos() {
@@ -197,6 +199,23 @@ export function MemoryGallery({
 
   return (
     <div className="w-full pb-16 text-foreground">
+      {style?.openingPhoto && (
+        <button
+          type="button"
+          onClick={() => setSelected(style.openingPhoto)}
+          aria-label={`View ${photoLabel(style.openingPhoto, eventName)}`}
+          className="mb-6 block w-full overflow-hidden rounded-panel"
+        >
+          <Image
+            src={style.openingPhoto.src}
+            alt={photoLabel(style.openingPhoto, eventName)}
+            width={1600}
+            height={900}
+            unoptimized
+            className="max-h-[26rem] min-h-48 w-full object-cover"
+          />
+        </button>
+      )}
       {/* A compact header, the same shape as every other tab: a small eyebrow
           and the line that matters. The display-size headline that used to open
           this page repeated the tab's own name and pushed the album itself
@@ -206,9 +225,20 @@ export function MemoryGallery({
           <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Memories
           </p>
-          <h1 className="mt-1 truncate font-display text-lg font-bold tracking-tight">
-            {eventName}
-          </h1>
+          {style?.title ? (
+            <h1 className="mt-1 break-words font-display text-2xl font-bold tracking-tight sm:text-3xl">
+              {style.title}
+            </h1>
+          ) : (
+            <h1 className="mt-1 truncate font-display text-lg font-bold tracking-tight">
+              {eventName}
+            </h1>
+          )}
+          {style?.message && (
+            <p className="mt-2 max-w-prose whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground sm:text-base">
+              {style.message}
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">
             <span className="rounded-full border border-border px-3 py-1">
               {usedPhotos}
@@ -228,12 +258,12 @@ export function MemoryGallery({
           {mode !== "organizer" && canContribute && contributionsEnabled && (
             <Button
               onClick={() => input.current?.click()}
-              disabled={full || uploading}
+              disabled={full || uploading || preparing}
               size="lg"
               className="shrink-0"
             >
               <Plus className="size-4" aria-hidden />{" "}
-              {full ? "Gallery full" : uploading ? "Uploading…" : "Add photos"}
+              {full ? "Gallery full" : uploading ? "Uploading…" : preparing ? "Preparing…" : "Add photos"}
             </Button>
           )}
         </div>
@@ -322,7 +352,7 @@ export function MemoryGallery({
               </div>
               <div className="flex items-baseline justify-between gap-3">
                 <dt>Per photo</dt>
-                <dd className="tabular-nums">2 MB max</dd>
+                <dd className="tabular-nums">Resized to 2 MB</dd>
               </div>
             </dl>
           </div>
@@ -351,61 +381,22 @@ export function MemoryGallery({
           {canContribute && contributionsEnabled && (
             <Button
               onClick={() => input.current?.click()}
-              disabled={full || uploading}
+              disabled={full || uploading || preparing}
               className="mt-5"
             >
               <Plus className="size-4" aria-hidden />{" "}
-              {full ? "Gallery full" : uploading ? "Uploading…" : "Add the first photos"}
+              {full ? "Gallery full" : uploading ? "Uploading…" : preparing ? "Preparing…" : "Add the first photos"}
             </Button>
           )}
         </section>
       ) : (
-        <div className="mt-7 columns-2 gap-3 sm:columns-3 sm:gap-4 lg:columns-4">
-          {photos.map((photo) => {
-            const label = photoLabel(photo, eventName);
-
-            return (
-              <article
-                key={photo.id}
-                className="group relative mb-3 break-inside-avoid overflow-hidden rounded-panel border border-border bg-muted sm:mb-4"
-              >
-                <button
-                  type="button"
-                  onClick={() => setSelected(photo)}
-                  aria-label={`View ${label}`}
-                  className="block w-full text-left"
-                >
-                  <Image
-                    src={photo.src}
-                    alt={label}
-                    width={900}
-                    height={1100}
-                    unoptimized
-                    className="h-auto max-h-[30rem] w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-                  />
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 pt-12 text-white opacity-0 transition group-hover:opacity-100">
-                    <span className="block truncate text-sm font-semibold">
-                      {label}
-                    </span>
-                    <span className="mt-1 block text-xs text-white/75">
-                      Added by {photo.uploadedBy}
-                    </span>
-                  </span>
-                </button>
-                {mode === "organizer" && (
-                  <button
-                    type="button"
-                    onClick={() => removePhoto(photo)}
-                    aria-label={`Remove ${label}`}
-                    className="absolute right-2 top-2 grid size-9 place-items-center rounded-full bg-black/60 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"
-                  >
-                    <X className="size-4" aria-hidden />
-                  </button>
-                )}
-              </article>
-            );
-          })}
-        </div>
+        <GalleryPhotos
+          layout={style?.layout ?? "grid"}
+          photos={photos}
+          eventName={eventName}
+          onOpen={setSelected}
+          onRemove={mode === "organizer" ? removePhoto : undefined}
+        />
       )}
 
       {pending.length > 0 && (

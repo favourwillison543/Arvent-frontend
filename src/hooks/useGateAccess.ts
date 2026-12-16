@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createGateAccess, deleteGateAccess, getGateAccess } from "@/lib/api/gate";
+import { isFirstLoad, loadError } from "@/lib/http/queryState";
 
 export const gateAccessKeys = { forEvent: (eventId: string) => ["gate-access", eventId] as const };
 
@@ -27,7 +28,7 @@ export function useGateAccess(eventId: string) {
   });
   const revoke = useMutation({ mutationFn: (id: string) => deleteGateAccess(eventId, id), onSuccess: refresh });
   return {
-    accesses: query.data?.items ?? [], isLoading: query.isLoading, error: query.error,
+    accesses: query.data?.items ?? [], isLoading: isFirstLoad(query), error: loadError(query),
     // `mutateAsync` on both writes: the caller waits for the answer, so a
     // confirmation dialog can stay open on a failure instead of guessing.
     createAccess: create.mutateAsync, revokeAccess: revoke.mutateAsync,

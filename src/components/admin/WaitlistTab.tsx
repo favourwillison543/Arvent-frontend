@@ -6,15 +6,16 @@ import { toast } from "sonner";
 
 import Button from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
+import { QueryTable, Sub } from "@/components/ui/DataTable";
 import Input from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
-import Panel from "@/components/ui/Panel";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { admin, type WaitlistQuestion, type WaitlistRole } from "@/lib/api/admin";
 import { describeError } from "@/lib/http/errorMessage";
 import { downloadFile } from "@/lib/utils/download";
 
-import { ListShell, Row, useList, when } from "./kit";
+import { useList, when } from "./kit";
+import { loadError } from "@/lib/http/queryState";
 
 const ROLES: [WaitlistRole, string][] = [
   ["host", "Hosts"],
@@ -61,7 +62,7 @@ export function Waitlist() {
 
       {summary.isLoading ? (
         <SkeletonRows count={1} />
-      ) : summary.error || !summary.data ? (
+      ) : loadError(summary) || !summary.data ? (
         <p role="alert" className="text-sm text-destructive">
           {describeError(summary.error, "We couldn’t load the waitlist.")}
         </p>
@@ -95,7 +96,7 @@ export function Waitlist() {
         </>
       )}
 
-      <Panel>
+      <div>
         <Input
           aria-label="Search by name, email or city"
           placeholder="Search by name, email or city"
@@ -103,24 +104,19 @@ export function Waitlist() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <ListShell
+        <QueryTable
+          label="Waitlist"
           list={people}
           empty="Nobody here yet."
-          render={(p) => (
-            <Row
-              key={p.id}
-              title={p.name}
-              meta={[p.email, p.phone, p.city].filter(Boolean).join(" · ")}
-              side={
-                <>
-                  <span className="capitalize">{p.role}</span>
-                  <span className="block text-xs text-muted-foreground">{when(p.createdAt)}</span>
-                </>
-              }
-            />
-          )}
+          columns={[
+            { header: "Name", wrap: true, cell: (p) => <>{p.name}<Sub>{p.email}</Sub></> },
+            { header: "Phone", cell: (p) => p.phone ?? "–" },
+            { header: "City", wrap: true, cell: (p) => p.city },
+            { header: "Role", cell: (p) => <span className="capitalize">{p.role}</span> },
+            { header: "Joined", cell: (p) => when(p.createdAt) },
+          ]}
         />
-      </Panel>
+      </div>
 
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     </section>

@@ -4,13 +4,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addWalkIn,
   checkInGuest,
-  getGateList,
+  getWholeGateList,
+  withArrival,
+  type GateList,
 } from "@/lib/api/gate";
 import type {
   CheckInInput,
   WalkInInput,
 } from "@/lib/types/gate";
 import { describeError } from "@/lib/http/errorMessage";
+import { isFirstLoad, loadError } from "@/lib/http/queryState";
 
 /**
  * The door list and the two things a door person does to it.
@@ -32,17 +35,23 @@ export function useGateList(
 
   const gateListQuery = useQuery({
     queryKey: ["gate-list", eventId, search],
-    // One page, as big as the endpoint allows: the door has to see the whole
-    // list, and the API's default page is 20 — a 150-guest event would have
-    // shown a seventh of its guests with no hint that there were more.
-    queryFn: () => getGateList(eventId, { search, limit: 100 }),
+    queryFn: () => getWholeGateList(eventId, { search }),
     enabled,
+    // Keep the list up while a search for the same event loads, so the search
+    // box is not swapped for a loading screen between two letters.
+    placeholderData: (previous, query) =>
+      query?.queryKey[1] === eventId ? previous : undefined,
   });
 
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["gate-list", eventId] });
+  const refresh = (arrival = false) => {
+    // Past one page, reading everybody again after every arrival would be many
+    // requests a tap. Those lists are marked stale and read on the next visit.
+    const long = arrival && (gateListQuery.data?.guests.length ?? 0) > 100;
+    const refetchType = long ? "none" : "active";
+
+    void queryClient.invalidateQueries({ queryKey: ["gate-list", eventId], refetchType });
     void queryClient.invalidateQueries({ queryKey: ["attendance", eventId] });
-    void queryClient.invalidateQueries({ queryKey: ["guests", eventId] });
+    void queryClient.invalidateQueries({ queryKey: ["guests", eventId], refetchType });
   };
 
   const checkInMutation = useMutation({
@@ -54,15 +63,23 @@ export function useGateList(
       data: CheckInInput;
     }) => checkInGuest(eventId, guestId, data, crypto.randomUUID()),
 
-    onSuccess: refresh,
+    onSuccess: ({ guest }) => {
+      queryClient.setQueriesData<GateList>(
+        { queryKey: ["gate-list", eventId] },
+        (list) => list && guest && withArrival(list, guest),
+      );
+      refresh(true);
+    },
   });
 
   const walkInMutation = useMutation({
     mutationFn: (data: WalkInInput) =>
       addWalkIn(eventId, data, crypto.randomUUID()),
 
-    onSuccess: refresh,
+    onSuccess: () => refresh(),
   });
+
+  const error = loadError(gateListQuery);
 
   return {
     // `getGateList` guarded the `guests` array itself, so the door screen can
@@ -70,12 +87,12 @@ export function useGateList(
     guests: gateListQuery.data?.guests ?? [],
     event: gateListQuery.data?.event,
     attendance: gateListQuery.data?.attendance,
-    isLoading: gateListQuery.isLoading,
-    error: gateListQuery.error,
+    isLoading: isFirstLoad(gateListQuery),
+    error,
     /** Ready-to-show sentence for the door screen. */
-    errorMessage: gateListQuery.error
+    errorMessage: error
       ? describeError(
-          gateListQuery.error,
+          error,
           "We couldn't load the door list. Pull to refresh.",
         )
       : undefined,

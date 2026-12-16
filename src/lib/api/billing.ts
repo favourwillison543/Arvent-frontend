@@ -121,6 +121,9 @@ export type CapacityQuote = {
   currency: string;
 };
 
+/** `capacity` is the event's new TOTAL; `additionalSeats` is what is being paid for. */
+export type SeatOption = { capacity: number; additionalSeats: number; totalKobo: number };
+
 export type EventUsage = {
   capacity: {
     configured: number;
@@ -132,6 +135,8 @@ export type EventUsage = {
     ticketAllocation: number;
     remaining: number;
     seatPriceKobo: number;
+    /** The quick choices (50, 100) this event doesn’t have yet, priced by the API. */
+    options?: SeatOption[];
   };
   memories: {
     includedPhotos: number;

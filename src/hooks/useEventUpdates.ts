@@ -6,6 +6,7 @@ import type {
   CreateEventUpdateInput,
   UpdateEventUpdateInput,
 } from "@/lib/types/update";
+import { isFirstLoad, loadError } from "@/lib/http/queryState";
 
 export const eventUpdateKeys = {
   forEvent: (eventId: string) => ["event-updates", eventId] as const,
@@ -33,7 +34,7 @@ export function useEventUpdates(eventId: string) {
   });
   const remove = useMutation({ mutationFn: (id: string) => deleteUpdate(eventId, id), onSuccess: refresh });
   return {
-    updates: query.data?.items ?? [], isLoading: query.isLoading, error: query.error,
+    updates: query.data?.items ?? [], isLoading: isFirstLoad(query), error: loadError(query),
     refetch: query.refetch,
     createUpdate: create.mutateAsync, updateUpdate: edit.mutateAsync, deleteUpdate: remove.mutate,
     isCreating: create.isPending, isUpdating: edit.isPending, isDeleting: remove.isPending,

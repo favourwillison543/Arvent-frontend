@@ -21,6 +21,7 @@ import { Admins } from "./AdminsTab";
 import { Disputes, DisputeWarning } from "./DisputesTab";
 import { Waitlist } from "./WaitlistTab";
 import StepUp from "./StepUp";
+import { loadError } from "@/lib/http/queryState";
 
 /**
  * Operations (spec §16): enough to investigate payments, payouts and webhooks,
@@ -65,8 +66,8 @@ export default function AdminPage({ consoleKey }: { consoleKey: string }) {
       />
     );
   }
-  if (me.error || wrongKey || overview.error) {
-    const error = me.error ?? overview.error;
+  const error = loadError(me) ?? loadError(overview);
+  if (error || wrongKey) {
     const hidden =
       wrongKey ||
       (error instanceof ApiError && (error.status === 404 || error.status === 403));

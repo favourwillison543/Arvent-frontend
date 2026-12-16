@@ -6,11 +6,11 @@ import { toast } from "sonner";
 
 import Button from "@/components/ui/Button";
 import { Collapsible } from "@/components/ui/Collapsible";
+import { QueryTable, Sub } from "@/components/ui/DataTable";
 import Input from "@/components/ui/Input";
 import SectionHeader from "@/components/ui/SectionHeader";
 import Select from "@/components/ui/Select";
 import { SkeletonRows } from "@/components/ui/Skeleton";
-import { fmtDate } from "@/components/create-event/format";
 import {
   naira,
   ticketing,
@@ -18,6 +18,7 @@ import {
   type OrderStatus,
 } from "@/lib/api/billing";
 import { describeError } from "@/lib/http/errorMessage";
+import { loadError } from "@/lib/http/queryState";
 
 const ORDER_STATUS: Record<OrderStatus, string> = {
   paid: "Paid",
@@ -50,13 +51,13 @@ export default function SalesPanel({ eventId }: { eventId: string }) {
         />
         {sales.isLoading ? (
           <SkeletonRows count={2} className="mt-4" />
-        ) : sales.error || !s ? (
+        ) : loadError(sales) || !s ? (
           <p role="alert" className="mt-4 text-sm text-destructive">
             {describeError(sales.error, "We couldn’t load sales.")}
           </p>
         ) : (
           <>
-            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 rounded-panel border border-border bg-surface p-4 sm:grid-cols-4">
+            <dl className="mt-4 grid gap-x-8 gap-y-5 rounded-panel border border-border bg-surface p-5 sm:grid-cols-2 xl:grid-cols-4">
               <Figure
                 label="Ticket sales"
                 value={naira(s.grossSalesKobo)}
@@ -116,6 +117,9 @@ function Figure({
   );
 }
 
+const boughtOn = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
 function OrdersList({ eventId }: { eventId: string }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<OrderStatus | "">("");
@@ -132,7 +136,6 @@ function OrdersList({ eventId }: { eventId: string }) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
-  const rows: OrderRow[] = orders.data?.pages.flatMap((p) => p.items) ?? [];
 
   const resend = async (order: OrderRow) => {
     setResending(order.id);
@@ -151,6 +154,7 @@ function OrdersList({ eventId }: { eventId: string }) {
   return (
     <Collapsible
       title="Orders"
+      defaultOpen
       description="Who bought, and resend their tickets. Contact details are for running this event only."
     >
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -175,70 +179,38 @@ function OrdersList({ eventId }: { eventId: string }) {
         </Select>
       </div>
 
-      {orders.isLoading ? (
-        <SkeletonRows count={3} className="mt-4" />
-      ) : orders.error ? (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {describeError(orders.error, "We couldn’t load orders.")}
-        </p>
-      ) : rows.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">No orders yet.</p>
-      ) : (
-        <ul className="mt-4 divide-y divide-border rounded-panel border border-border bg-surface">
-          {rows.map((order) => (
-            <li
-              key={order.id}
-              className="flex flex-wrap items-center gap-3 px-4 py-3.5"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">
-                  {order.purchaserName} · {order.tickets}{" "}
-                  {order.tickets === 1 ? "ticket" : "tickets"}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {order.reference} · {order.purchaserEmail} ·{" "}
-                  {fmtDate(order.createdAt)}
-                </p>
-                {order.manualReviewReason && (
-                  <p className="text-xs text-destructive">
-                    {order.manualReviewReason}
-                  </p>
-                )}
-              </div>
-              <div className="text-right">
-                <p className="font-semibold tabular-nums">
-                  {naira(order.subtotalKobo)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {ORDER_STATUS[order.status]}
-                </p>
-              </div>
-              {order.status === "paid" && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={resending === order.id}
-                  onClick={() => void resend(order)}
-                >
-                  {resending === order.id ? "Sending…" : "Resend tickets"}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {orders.hasNextPage && (
-        <Button
-          className="mt-3"
-          variant="ghost"
-          size="sm"
-          disabled={orders.isFetchingNextPage}
-          onClick={() => void orders.fetchNextPage()}
-        >
-          Show more
-        </Button>
-      )}
+      <div className="mt-4">
+        <QueryTable
+          label="Orders"
+          list={orders}
+          empty={q.trim() || status ? "No orders match." : "No orders yet."}
+          columns={[
+            { header: "Buyer", wrap: true, cell: (o) => <>{o.purchaserName}<Sub>{o.purchaserEmail}</Sub></> },
+            { header: "Order", cell: (o) => <>{o.reference}<Sub>{boughtOn(o.createdAt)}</Sub></> },
+            { header: "Tickets", numeric: true, cell: (o) => o.tickets },
+            { header: "Amount", numeric: true, cell: (o) => naira(o.subtotalKobo) },
+            {
+              header: "Status",
+              wrap: true,
+              cell: (o) => (
+                <>
+                  {ORDER_STATUS[o.status]}
+                  {o.manualReviewReason && (
+                    <span className="block text-xs text-destructive">{o.manualReviewReason}</span>
+                  )}
+                </>
+              ),
+            },
+          ]}
+          actions={(o) =>
+            o.status === "paid" ? (
+              <Button size="sm" variant="ghost" disabled={resending === o.id} onClick={() => void resend(o)}>
+                {resending === o.id ? "Sending…" : "Resend tickets"}
+              </Button>
+            ) : null
+          }
+        />
+      </div>
     </Collapsible>
   );
 }

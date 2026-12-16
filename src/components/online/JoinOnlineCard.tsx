@@ -8,6 +8,7 @@ import { platformName } from "@/components/create-event/draft";
 import type { OnlineAccess } from "@/lib/api/billing";
 import { ApiError } from "@/lib/http/errors";
 import { describeError } from "@/lib/http/errorMessage";
+import { loadError } from "@/lib/http/queryState";
 
 /**
  * The private joining details for an online or hybrid event, drawn in the
@@ -29,7 +30,7 @@ export default function JoinOnlineCard({
 
   const notShared =
     query.error instanceof ApiError && query.error.code === "ONLINE_ACCESS_NOT_AVAILABLE";
-  if (query.isLoading || (query.error && !notShared)) return null;
+  if (query.isLoading || (loadError(query) && !notShared)) return null;
 
   const online = query.data?.online;
 

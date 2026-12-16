@@ -3,6 +3,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getInbox, getUnreadCount, markAllInboxRead, markInboxItem } from "@/lib/api/inbox";
+import { isFirstLoad, loadError } from "@/lib/http/queryState";
 
 const keys = {
   all: ["inbox"] as const,
@@ -46,8 +47,8 @@ export function useInbox() {
 
   return {
     items: list.data?.pages.flatMap((page) => page.items) ?? [],
-    isLoading: list.isLoading,
-    error: list.error,
+    isLoading: isFirstLoad(list),
+    error: loadError(list),
     hasMore: list.hasNextPage,
     loadMore: () => void list.fetchNextPage(),
     isLoadingMore: list.isFetchingNextPage,

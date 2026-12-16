@@ -13,6 +13,7 @@ import { isFinalError, isSessionExpiredError } from "@/lib/http/errors";
 import { notifySessionExpired } from "@/lib/auth/sessionEvents";
 import { AppearanceProvider } from "@/components/theme/AppearanceProvider";
 import { AuthDialogProvider } from "@/components/auth/AuthDialog";
+import { ConnectionNotice } from "@/components/ui/ConnectionNotice";
 
 function mutationErrorMessage(error: unknown) {
   return describeError(error);
@@ -74,6 +75,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         {/* Inside the appearance provider so the sign-in card follows the same
             light/dark choice as the page it floats over. */}
         <AuthDialogProvider>{children}</AuthDialogProvider>
+        <ConnectionNotice />
       </AppearanceProvider>
     </QueryClientProvider>
   );

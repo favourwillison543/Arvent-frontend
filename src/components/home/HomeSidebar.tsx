@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Aperture,
+  ChartColumn,
   Compass,
   House,
   LogIn,
@@ -22,6 +23,7 @@ const items: NavItem[] = [
   { href: "/discover", label: "Explore", icon: Compass },
   // Moments live on the home page, next to the events they belong to.
   { href: "/moments/mine", label: "Moments", icon: Aperture },
+  { href: "/analytics", label: "Cross-event Analytics", icon: ChartColumn },
   { href: "/create", label: "Create event", icon: Plus },
 ];
 
@@ -33,7 +35,7 @@ const BRAND = [
 ];
 
 /**
- * The app rail (desktop) and tab bar (phone). Four places to go, then the
+ * The app rail (desktop) and tab bar (phone). Five places to go, then the
  * account: archived events, payouts and the rest live in the account's
  * Settings, so the rail stays short.
  */

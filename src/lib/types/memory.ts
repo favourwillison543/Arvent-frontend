@@ -12,6 +12,25 @@ export type MemoryPhoto = {
   createdAt: string;
 };
 
+/** How a gallery's photos are laid out. `grid` is the standard every gallery has. */
+export type MemoryLayout = "grid" | "prints" | "film";
+
+/** The host's own look for one gallery (Customisable Memories); `null` = the standard look. */
+export type MemoryStyle = {
+  layout: MemoryLayout;
+  title: string | null;
+  message: string | null;
+  openingPhoto: MemoryPhoto | null;
+};
+
+/** `PUT /events/{eventId}/memories/style` — the whole look, every time. */
+export type MemoryStyleInput = {
+  layout: MemoryLayout;
+  title: string | null;
+  message: string | null;
+  openingPhotoId: string | null;
+};
+
 /**
  * The gallery's settings, as the API names them.
  *
@@ -82,6 +101,7 @@ export type MemoryGallery = {
   /** The API's own answer to "may this visitor add a photo?". */
   canUpload: boolean;
   storageFull: boolean;
+  style: MemoryStyle | null;
   nextCursor: string | null;
 };
 

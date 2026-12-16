@@ -8,7 +8,7 @@ import {
   logout,
   register,
 } from "@/lib/api/auth";
-import { ApiError } from "@/lib/http/errors";
+import { ApiError, isTemporaryError } from "@/lib/http/errors";
 import { setSessionPresent } from "@/lib/auth/sessionEvents";
 import type {
   AuthResponse,
@@ -62,7 +62,19 @@ export function useAuth() {
     queryKey: AUTH_KEY,
     queryFn: getCurrentUser,
     retry: false,
+    // Nobody answered the first check: ask again instead of guessing.
+    refetchInterval: (query) =>
+      query.state.data === undefined && isTemporaryError(query.state.error) ? 15_000 : false,
   });
+
+  /*
+   * No answer yet is not "signed out". Reading it that way sent a signed-in
+   * organizer to the sign-up page whenever the API was down during a reload.
+   */
+  const isLoading =
+    currentUser.isLoading ||
+    (currentUser.data === undefined &&
+      (currentUser.isPaused || isTemporaryError(currentUser.error)));
 
   /*
    * Tell the http client whether there is a session to lose. A 401 from a visitor
@@ -71,10 +83,10 @@ export function useAuth() {
    * the case that should. Module state, because the client is not a component.
    */
   useEffect(() => {
-    if (currentUser.isLoading) return;
+    if (isLoading) return;
 
     setSessionPresent(!!currentUser.data?.user);
-  }, [currentUser.isLoading, currentUser.data]);
+  }, [isLoading, currentUser.data]);
 
   /**
    * A new session replaces the old one entirely. Everything cached under a
@@ -134,7 +146,7 @@ export function useAuth() {
 
   return {
     user: currentUser.data?.user ?? null,
-    isLoading: currentUser.isLoading,
+    isLoading,
     isAuthenticated: !!currentUser.data?.user,
     error: currentUser.error,
 

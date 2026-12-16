@@ -11,6 +11,7 @@ import {
   readEventId,
 } from "@/lib/api/events";
 import type { CreateEventInput, Event } from "@/lib/types/event";
+import { isFirstLoad, loadError } from "@/lib/http/queryState";
 
 export const eventKeys = {
   all: ["events"] as const,
@@ -118,8 +119,8 @@ export function useEvents() {
     // `getEvents` already unwrapped the envelope and rejected anything else, so
     // the cache holds a real page here.
     events: eventsQuery.data?.items ?? [],
-    isLoading: eventsQuery.isLoading,
-    error: eventsQuery.error,
+    isLoading: isFirstLoad(eventsQuery),
+    error: loadError(eventsQuery),
     refetch: eventsQuery.refetch,
 
     createEvent,
@@ -143,5 +144,5 @@ export function useArchivedEvents() {
     queryFn: () => getEvents({ archived: "true" }),
   });
 
-  return { events: query.data?.items ?? [], isLoading: query.isLoading, error: query.error };
+  return { events: query.data?.items ?? [], isLoading: isFirstLoad(query), error: loadError(query) };
 }

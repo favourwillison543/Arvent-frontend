@@ -14,7 +14,7 @@ const base: PlanSummary = {
   memoriesPhotosPerNewEvent: 20,
   memoriesStorageBytes: 1,
   moments: { count: 0 },
-  features: { enhanced_memories_gallery: false, bulk_memories_downloads: false, exportable_reports: false },
+  features: { customisable_memories: false, bulk_memories_downloads: false, exportable_reports: false },
   monthlyPriceKobo: 0,
   memoriesPacks: [],
 };

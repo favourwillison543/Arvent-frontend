@@ -40,9 +40,7 @@ export default function PlanSettingsSection() {
               note={`Resets on ${longDay(summary.events.resetsAt)}.`}
             />
             <p className="mt-4 text-sm text-muted-foreground">
-              Each new event holds{" "}
-              {summary.peoplePerNewEvent !== undefined && `${summary.peoplePerNewEvent} people and `}
-              {summary.memoriesPhotosPerNewEvent} Memories photos.
+              Each new event holds {summary.memoriesPhotosPerNewEvent} Memories photos.
             </p>
           </>
         )}

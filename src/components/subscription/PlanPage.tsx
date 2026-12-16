@@ -63,7 +63,7 @@ export default function PlanPage() {
         width="narrow"
         eyebrow="Settings"
         title="Your plan"
-        description="Plans set how many new events you can create each month and how many people and Memories photos each new event holds. Moments are always unlimited."
+        description="Plans set how many new events you can create each month and how many Memories photos each one holds. Guest capacity is bought separately for each event, and Moments are always unlimited."
       />
 
       <div className={`${READING_BODY} mt-7 space-y-5 pb-10`}>
