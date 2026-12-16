@@ -1,9 +1,23 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { deleteMemory, getMemories, getPublicMemories, updateMemorySettings, uploadPublicMemory } from "@/lib/api/memories";
+import {
+  deleteMemory,
+  getMemories,
+  getPublicMemories,
+  resetMemoryStyle,
+  saveMemoryStyle,
+  updateMemorySettings,
+  uploadPublicMemory,
+} from "@/lib/api/memories";
 import { ApiError } from "@/lib/http/errors";
-import type { GetMemoriesParams, MemorySettings, UploadMemoryInput } from "@/lib/types/memory";
+import type {
+  GetMemoriesParams,
+  MemorySettings,
+  MemoryStyleInput,
+  UploadMemoryInput,
+} from "@/lib/types/memory";
+import { loadError } from "@/lib/http/queryState";
 
 export const memoryKeys = {
   public: (slug: string) => ["public-memories", slug] as const,
@@ -34,7 +48,7 @@ export function usePublicMemories(slug: string, params?: GetMemoriesParams) {
   return {
     gallery: query.data,
     isLoading: query.isLoading,
-    error: query.error,
+    error: loadError(query),
     /** `onProgress` receives the percentage of this one file already sent. */
     uploadMemory: (input: UploadMemoryInput, onProgress?: (percent: number) => void) =>
       uploadMutation.mutateAsync({ input, onProgress }),
@@ -66,10 +80,18 @@ export function useEventMemories(eventId: string, params?: GetMemoriesParams) {
       queryClient.invalidateQueries({ queryKey: ["events"] });
     },
   });
+  /** `null` goes back to the standard look. */
+  const styleMutation = useMutation({
+    mutationFn: async (style: MemoryStyleInput | null) => {
+      await (style ? saveMemoryStyle(eventId, style) : resetMemoryStyle(eventId));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: memoryKeys.event(eventId) }),
+  });
   return {
     gallery: query.data,
     isLoading: query.isLoading,
-    error: query.error,
+    error: loadError(query),
+    saveStyle: styleMutation.mutateAsync,
     deleteMemory: deleteMutation.mutateAsync,
     updateSettings: settingsMutation.mutateAsync,
     isDeleting: deleteMutation.isPending,

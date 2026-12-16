@@ -44,6 +44,8 @@ export const endpoints = {
     memories: (eventId: string) => `/events/${eventId}/memories`,
     memory: (eventId: string, photoId: string) => `/events/${eventId}/memories/${photoId}`,
     memorySettings: (eventId: string) => `/events/${eventId}/memories/settings`,
+    /** The gallery's look: `PUT` needs Plus or Pro, `DELETE` goes back to the standard on any plan. */
+    memoryStyle: (eventId: string) => `/events/${eventId}/memories/style`,
   },
   /** The organiser's in-app notifications (the bell). */
   inbox: {
@@ -80,6 +82,9 @@ export const endpoints = {
     /** "Access my guest pass" on a new device: pass reference → email code → session. */
     passRecoveryRequest: (slug: string) => `/public/events/${slug}/guest-access/pass/request-code`,
     passRecoveryVerify: (slug: string) => `/public/events/${slug}/guest-access/pass/verify`,
+    /** "Have a ticket? Access as a guest": ticket or order reference → email code → session. */
+    ticketAccessRequest: (slug: string) => `/public/events/${slug}/guest-access/ticket/request-code`,
+    ticketAccessVerify: (slug: string) => `/public/events/${slug}/guest-access/ticket/verify`,
     eventUpdates: (slug: string) => `/public/events/${slug}/updates`,
     memories: (slug: string) => `/public/events/${slug}/memories`,
     rsvp: (slug: string) => `/public/events/${slug}/rsvp`,

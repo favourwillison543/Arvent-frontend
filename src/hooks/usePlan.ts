@@ -11,6 +11,7 @@ import {
   startPlanCheckout,
   type PaidPlanId,
 } from "@/lib/api/plans";
+import { isFirstLoad, loadError } from "@/lib/http/queryState";
 
 export const planKeys = {
   me: ["plan", "me"] as const,
@@ -25,8 +26,8 @@ export function usePlan() {
 
   return {
     summary: query.data,
-    loading: query.isLoading,
-    error: query.error,
+    loading: isFirstLoad(query),
+    error: loadError(query),
     refetch: query.refetch,
   };
 }
@@ -37,8 +38,8 @@ export function usePlanCatalog() {
 
   return {
     plans: query.data?.plans ?? [],
-    loading: query.isLoading,
-    error: query.error,
+    loading: isFirstLoad(query),
+    error: loadError(query),
     refetch: query.refetch,
   };
 }

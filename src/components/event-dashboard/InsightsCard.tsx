@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { attendance } from "@/lib/api/billing";
+import { loadError } from "@/lib/http/queryState";
 
 const pct = (part: number, whole: number) =>
   whole > 0 ? `${Math.round((part / whole) * 100)}%` : "–";
@@ -66,7 +67,7 @@ export default function InsightsCard({ eventId }: { eventId: string }) {
       <SectionHeader align="start" eyebrow="Insights" title="How it’s going" />
       {q.isLoading ? (
         <SkeletonRows count={3} className="mt-4" />
-      ) : q.error || !a ? (
+      ) : loadError(q) || !a ? (
         <p className="mt-4 text-sm text-muted-foreground">Insights aren’t available right now.</p>
       ) : (
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">

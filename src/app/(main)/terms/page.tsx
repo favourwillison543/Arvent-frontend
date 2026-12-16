@@ -113,14 +113,15 @@ export default function TermsPage() {
         <LegalSection title="Plans and add-ons">
           <p>
             Free, Plus and Pro set how many new events you can create each month and
-            how many people and Memories photos each new event holds. Prices are shown on the
+            how many Memories photos each new event holds. Prices are shown on the
             plans page before you pay. Paid plans last one month and don&apos;t renew
             automatically; if you don&apos;t renew, you move back to Free and nothing you
             made is deleted.
           </p>
           <p>
-            Extra seats for an event and Memories photo packs are one-off purchases
-            for that event only.
+            Guest capacity is not part of any plan: every event includes 30 seats.
+            A larger capacity for an event and Memories photo packs are one-off
+            purchases for that event only.
           </p>
         </LegalSection>
 

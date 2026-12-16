@@ -9,11 +9,11 @@ import { useGuest } from "@/hooks/useGuest";
 import Button from "@/components/ui/Button";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import ThemeShell from "@/components/create-event/ThemeShell";
+import { eventToDraft } from "@/components/create-event/eventToDraft";
 import { fmtTime } from "@/components/create-event/format";
 import { passDate } from "@/lib/utils/pass";
 
 import GuestPassSheet from "./GuestPassSheet";
-import { passDraft } from "./passDraft";
 
 export function GuestPassPage() {
   const { token } = useParams<{ token: string }>();
@@ -29,7 +29,7 @@ export function GuestPassPage() {
   const [copied, setCopied] = useState(false);
   const [printError, setPrintError] = useState("");
 
-  const draft = useMemo(() => (event ? passDraft(event) : null), [event]);
+  const draft = useMemo(() => (event ? eventToDraft(event) : null), [event]);
 
   if (isLoading) {
     return <LoadingScreen />;
@@ -87,7 +87,7 @@ export function GuestPassPage() {
     <ThemeShell draft={draft}>
       <main
         data-pass-page
-        className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 bg-transparent px-5 py-10 print:max-w-none print:justify-start print:gap-0 print:p-0"
+        className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col justify-center gap-6 bg-transparent px-5 py-10 print:max-w-none print:justify-start print:gap-0 print:p-0"
       >
         <section className="flex flex-col gap-4 print:my-0">
           <GuestPassSheet
@@ -101,7 +101,9 @@ export function GuestPassPage() {
             guestId={guest.id}
             reference={reference}
             partyOf={1 + (guest.additionalGuestCount ?? 0)}
+            draft={draft}
             style={event.passStyle}
+            download
           />
 
           <div
@@ -114,7 +116,7 @@ export function GuestPassPage() {
               className="ev-accent inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition hover:opacity-90"
             >
               <Printer aria-hidden className="size-4" />
-              Save pass
+              Print
             </button>
 
             <div className="flex items-center gap-5 text-sm">
@@ -162,8 +164,7 @@ export function GuestPassPage() {
 
         <footer data-pass-chrome>
           <p className="text-center text-xs leading-relaxed ev-faint">
-            Save pass opens your print sheet so you can save as PDF. Keep this
-            personal link private, as anyone with it can view your RSVP.
+            Keep this personal link private, as anyone with it can view your RSVP.
           </p>
         </footer>
       </main>

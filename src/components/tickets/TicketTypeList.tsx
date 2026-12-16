@@ -1,6 +1,7 @@
 "use client";
 
 import Button from "@/components/ui/Button";
+import { DataTable, usePages } from "@/components/ui/DataTable";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import {
@@ -10,6 +11,7 @@ import {
   type ticketing,
 } from "@/lib/api/billing";
 import { describeError } from "@/lib/http/errorMessage";
+import { loadError } from "@/lib/http/queryState";
 
 const STATE: Record<SaleState, string> = {
   on_sale: "On sale",
@@ -42,6 +44,7 @@ export default function TicketTypeList({
   setRemoving: (type: TicketType) => void;
 }) {
   const list = types.data?.ticketTypes ?? [];
+  const { rows, pager } = usePages("Ticket types", list, 10);
   return (
     <section>
       <SectionHeader
@@ -62,7 +65,7 @@ export default function TicketTypeList({
 
       {types.isLoading ? (
         <SkeletonRows count={2} className="mt-4" />
-      ) : types.error ? (
+      ) : loadError(types) ? (
         <p role="alert" className="mt-4 text-sm text-destructive">
           {describeError(types.error, "We couldn’t load the ticket types.")}
         </p>
@@ -71,53 +74,38 @@ export default function TicketTypeList({
           No ticket types yet. Add one to start selling.
         </p>
       ) : (
-        <ul className="mt-4 divide-y divide-border rounded-panel border border-border bg-surface">
-          {list.map((type) => (
-            <li
-              key={type.id}
-              className="flex flex-wrap items-center gap-3 px-4 py-3.5"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">
-                  {type.name} · {naira(type.priceKobo)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {type.quantitySold} sold · {type.quantityAvailable} left of{" "}
-                  {type.quantityTotal} ·{" "}
-                  {type.archivedAt ? "Archived" : STATE[type.saleState]}
-                </p>
-              </div>
-              {!readOnly && !type.archivedAt && (
-                <div className="flex shrink-0 gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => setEditing(type)}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => void toggle(type)}
-                  >
-                    {type.isActive ? "Stop sales" : "Resume"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => setRemoving(type)}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-4">
+          <DataTable
+            label="Ticket types"
+            rows={rows}
+            columns={[
+              { header: "Ticket", wrap: true, cell: (type) => type.name },
+              { header: "Price", numeric: true, cell: (type) => naira(type.priceKobo) },
+              { header: "Sold", numeric: true, cell: (type) => `${type.quantitySold} of ${type.quantityTotal}` },
+              { header: "Left", numeric: true, cell: (type) => type.quantityAvailable },
+              { header: "Status", cell: (type) => (type.archivedAt ? "Archived" : STATE[type.saleState]) },
+            ]}
+            actions={
+              readOnly
+                ? undefined
+                : (type) =>
+                    type.archivedAt ? null : (
+                      <>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => setEditing(type)}>
+                          Edit
+                        </Button>
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void toggle(type)}>
+                          {type.isActive ? "Stop sales" : "Resume"}
+                        </Button>
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRemoving(type)}>
+                          Remove
+                        </Button>
+                      </>
+                    )
+            }
+          />
+          {pager}
+        </div>
       )}
     </section>
   );

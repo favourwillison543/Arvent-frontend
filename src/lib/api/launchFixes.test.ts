@@ -16,8 +16,10 @@ import {
   getPublicEvents,
   reconfirmGuest,
   requestPassRecoveryCode,
+  requestTicketAccessCode,
   setArrival,
   verifyPassRecoveryCode,
+  verifyTicketAccessCode,
 } from "@/lib/api/public";
 
 const guest = { id: "g1", name: "Ada", rsvpStatus: "going", additionalGuestCount: 2 };
@@ -111,5 +113,23 @@ describe("§14 RSVP restore, §12 recovery, §13 arrival, §3 reconfirm", () => 
       headers: { "X-Event-Slug": "party-1" },
     });
     expect(updated.rsvpStatus).toBe("not_going");
+  });
+});
+
+describe("guest access with a ticket", () => {
+  it("asks for a code with the reference alone, then trades reference and code for the guest", async () => {
+    post.mockResolvedValueOnce({ message: "ok" }).mockResolvedValueOnce({ guest: { ...guest, hasTicket: true } });
+
+    await requestTicketAccessCode("owambe", "7K2P9-XQ4M3");
+    const inside = await verifyTicketAccessCode("owambe", "7K2P9-XQ4M3", "123456");
+
+    expect(post).toHaveBeenNthCalledWith(1, "/public/events/owambe/guest-access/ticket/request-code", {
+      reference: "7K2P9-XQ4M3",
+    });
+    expect(post).toHaveBeenNthCalledWith(2, "/public/events/owambe/guest-access/ticket/verify", {
+      reference: "7K2P9-XQ4M3",
+      code: "123456",
+    });
+    expect(inside.hasTicket).toBe(true);
   });
 });

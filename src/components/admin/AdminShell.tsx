@@ -37,7 +37,7 @@ const GROUPS: { title?: string; items: [Tab, string, LucideIcon][] }[] = [
       ["revenue", "Revenue", ChartColumn],
       ["payouts", "Payout reviews", Banknote],
       ["orders", "Orders", ReceiptText],
-      ["payments", "Payments", CreditCard],
+      ["payments", "Transactions", CreditCard],
       ["refunds", "Refunds", Undo2],
       ["disputes", "Chargebacks", Gavel],
       ["usage", "Usage purchases", Package],

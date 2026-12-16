@@ -6,7 +6,6 @@ import Button from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import Input from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
-import { SkeletonRows } from "@/components/ui/Skeleton";
 import Textarea from "@/components/ui/Textarea";
 import { type ListQuery, type Page } from "@/lib/api/admin";
 import { describeError } from "@/lib/http/errorMessage";
@@ -57,67 +56,27 @@ export function useList<T, Q extends { cursor?: string } = ListQuery>(
   });
 }
 
-export function ListShell<T>({
-  list,
-  render,
-  empty = "Nothing here.",
-}: {
-  list: ReturnType<typeof useList<T>>;
-  render: (item: T) => ReactNode;
-  empty?: string;
-}) {
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
-  if (list.isLoading) return <SkeletonRows count={4} />;
-  if (list.error)
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {describeError(list.error, "We couldn’t load this list.")}
-      </p>
-    );
-  if (rows.length === 0)
-    return <p className="text-sm text-muted-foreground">{empty}</p>;
-  return (
-    <>
-      <ul className="divide-y divide-border rounded-panel border border-border bg-surface">
-        {rows.map(render)}
-      </ul>
-      {list.hasNextPage && (
-        <Button
-          className="mt-3"
-          size="sm"
-          variant="ghost"
-          disabled={list.isFetchingNextPage}
-          onClick={() => void list.fetchNextPage()}
-        >
-          Show more
-        </Button>
-      )}
-    </>
-  );
-}
+const BAD = new Set([
+  "failed",
+  "unmatched",
+  "manual_review",
+  "needs_review",
+  "needs_attention",
+  "duplicate",
+  "lost",
+  "suspended",
+]);
 
-export function Row({
-  title,
-  meta,
-  side,
-  actions,
-}: {
-  title: ReactNode;
-  meta?: ReactNode;
-  side?: ReactNode;
-  actions?: ReactNode;
-}) {
+/** A status in a table: plain when all is well, red when somebody has to look. */
+export function Status({ value }: { value: string }) {
   return (
-    <li className="flex flex-wrap items-center gap-3 px-4 py-3.5">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{title}</p>
-        {meta && (
-          <p className="truncate text-xs text-muted-foreground">{meta}</p>
-        )}
-      </div>
-      {side && <div className="text-right text-sm">{side}</div>}
-      {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">{actions}</div>}
-    </li>
+    <span
+      className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold first-letter:uppercase ${
+        BAD.has(value) ? "border-destructive/40 text-destructive" : "border-border text-muted-foreground"
+      }`}
+    >
+      {label(value)}
+    </span>
   );
 }
 
@@ -246,4 +205,3 @@ export function useRefresh() {
   return () => void queryClient.invalidateQueries({ queryKey: ["admin"] });
 }
 
-/* ── sections ──────────────────────────────────────────────────────────── */

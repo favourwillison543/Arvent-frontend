@@ -21,6 +21,9 @@ if (!API_ORIGIN) {
 
 const nextConfig: NextConfig = {
   reactCompiler: false,
+  // An in-app navigation that cannot reach the site waits and retries. Without
+  // this Next turns it into a full page load, which throws the open page away.
+  experimental: { useOffline: true },
   // `next build` and `next dev` write into the same `.next`, and a dev server
   // running at the same time gets its generated route types truncated mid-write
   // — which then fails `tsc` with syntax errors in files nobody wrote. Set

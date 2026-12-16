@@ -11,7 +11,7 @@ import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import NoticeScreen from "@/components/ui/NoticeScreen";
 import { Spinner } from "@/components/ui/Spinner";
 import ThemeShell from "@/components/create-event/ThemeShell";
-import { passDraft } from "@/components/guest-pass/passDraft";
+import { eventToDraft } from "@/components/create-event/eventToDraft";
 import type { PassStyle } from "@/lib/types/event";
 import TicketCard from "./TicketCard";
 import { getPublicEvent } from "@/lib/api/public";
@@ -102,7 +102,7 @@ export default function OrderPage({
     enabled: !!data?.event.slug,
   });
   const draft = useMemo(
-    () => (event.data ? passDraft(event.data) : null),
+    () => (event.data ? eventToDraft(event.data) : null),
     [event.data],
   );
 
@@ -148,6 +148,9 @@ export default function OrderPage({
       checkAgain={paid.checkAgain}
       passStyle={event.data?.passStyle ?? null}
       image={event.data?.imageUrl ?? null}
+      themeId={draft?.themeId}
+      posterId={draft?.posterId}
+      fontId={draft?.fontId}
     />
   );
   return draft ? <ThemeShell draft={draft}>{body}</ThemeShell> : body;
@@ -253,6 +256,12 @@ function TicketsByEmail({ orderRef }: { orderRef: string }) {
 
 type Ticket = TicketOrder["tickets"][number];
 
+/** What this kind of ticket cost, before the buyer charge. */
+function priceOf(order: TicketOrder, ticket: Ticket) {
+  const item = order.items.find((i) => i.ticketType === ticket.ticketType);
+  return item ? naira(item.unitPriceKobo) : undefined;
+}
+
 /** A valid ticket to a place, not used yet, before the event is over (12 hours' grace, as the API). */
 function canSayArrival(order: TicketOrder, ticket: Ticket) {
   const over = order.event.endAt ?? order.event.startAt;
@@ -311,6 +320,9 @@ function OrderBody({
   checkAgain,
   passStyle,
   image,
+  themeId,
+  posterId,
+  fontId,
 }: {
   order: TicketOrder;
   completing: boolean;
@@ -318,6 +330,9 @@ function OrderBody({
   checkAgain: () => void;
   passStyle: PassStyle | null;
   image: string | null;
+  themeId?: string;
+  posterId?: string;
+  fontId?: string;
 }) {
   const router = useRouter();
   const back = (
@@ -381,7 +396,7 @@ function OrderBody({
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 pb-12 pt-10 sm:px-8">
+    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-5 pb-12 pt-10 sm:px-8">
       {completing && order.status === "paid" && (
         <p
           role="status"
@@ -415,7 +430,7 @@ function OrderBody({
         </p>
       )}
 
-      <ul className="space-y-4">
+      <ul className="space-y-8">
         {order.tickets.map((ticket) => (
           <li key={ticket.reference}>
             <TicketCard
@@ -425,8 +440,14 @@ function OrderBody({
               holderName={ticket.holderName}
               reference={ticket.reference}
               status={ticket.checkedIn ? "Checked in" : TICKET_STATUS[ticket.status]}
+              where={where || undefined}
+              price={priceOf(order, ticket)}
               image={image}
+              themeId={themeId}
+              posterId={posterId}
+              fontId={fontId}
               style={passStyle}
+              download={ticket.status === "active" || ticket.status === "refund_pending"}
             />
             {canSayArrival(order, ticket) && (
               <TicketArrival orderRef={order.reference} ticket={ticket} />

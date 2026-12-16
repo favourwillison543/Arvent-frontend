@@ -15,6 +15,7 @@ import { DASH_WRAP } from "@/components/event-dashboard/gutters";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import NoticeScreen from "@/components/ui/NoticeScreen";
 import { MemoryGallery } from "./MemoryGallery";
+import { toGalleryPhoto, toGalleryStyle } from "./toGalleryPhoto";
 
 /**
  * The guest view of the shared album. It renders inside `ThemeShell` so the page
@@ -46,7 +47,9 @@ export default function PublicMemoriesPage() {
         eyebrow="Memories"
         title={needsVerification ? "Memories are for guests" : "Memories aren’t available"}
         description={
-          needsVerification
+          needsVerification && event?.admissionMethod === "paid_tickets"
+            ? "Open the event page and choose “Have a ticket? Access as a guest” - then this album opens."
+            : needsVerification
             ? "Open your invitation and RSVP so the host knows you - then this album opens."
             : "This event gallery could not be loaded."
         }
@@ -90,13 +93,8 @@ export default function PublicMemoriesPage() {
           storageUsedBytes={gallery.storageUsedBytes}
           photoLimit={gallery.photoLimit}
           photosPerGuest={gallery.photosPerGuest}
-          photos={gallery.photos.map((photo) => ({
-            id: photo.id,
-            src: photo.url,
-            name: photo.fileName,
-            size: photo.sizeBytes,
-            uploadedBy: photo.uploadedBy,
-          }))}
+          photos={gallery.photos.map(toGalleryPhoto)}
+          style={toGalleryStyle(gallery.style)}
           onUpload={async (files, uploaderName, onProgress) => {
             // The API takes one photo per request, so the batch is sent in
             // order and each file's own percentage is folded into the whole.

@@ -6,13 +6,12 @@ import {
   publishEvent,
   readEventId,
 } from "@/lib/api/events";
-import { getMyPlan } from "@/lib/api/plans";
 import { uploadEventImage } from "@/lib/api/uploads";
 import { ApiError } from "@/lib/http/errors";
+import { FREE_SEATS } from "@/lib/utils/seatOptions";
 import type { EventDraft } from "@/components/create-event/draft";
 import type { CreateEventInput, Event } from "@/lib/types/event";
 import { eventKeys, usePublishEvent } from "@/hooks/useEvents";
-import { planKeys } from "@/hooks/usePlan";
 
 /**
  * The wizard's draft → `CreateEventInput` (PRD §4.1).
@@ -165,9 +164,6 @@ function withPublished(base: Event, body: unknown): Event {
   return { ...base, ...patch, id: base.id };
 }
 
-/** Until the plan has loaded: what Free includes. The API decides and enforces the real number. */
-export const FREE_SEATS = 30;
-
 export function useCreateDraftEvent() {
   const queryClient = useQueryClient();
   const { publishEvent: publish, isPublishing } = usePublishEvent();
@@ -175,14 +171,10 @@ export function useCreateDraftEvent() {
   const createMutation = useMutation({
     mutationFn: async (draft: EventDraft) => {
       const imageUrl = await resolveImageUrl(draft.image);
-      // The organiser's plan sets how many seats come with the event; more are
-      // bought once it exists (§3.2).
-      const included = await queryClient
-        .fetchQuery({ queryKey: planKeys.me, queryFn: getMyPlan, staleTime: 30_000 })
-        .then((plan) => plan.peoplePerNewEvent ?? FREE_SEATS)
-        .catch(() => FREE_SEATS);
+      // Every event starts with the included seats, on any plan; more are bought
+      // for this event once it exists.
       const input = toCreateEventInput(draft, imageUrl);
-      if (input.capacity && input.capacity > included) input.capacity = included;
+      if (input.capacity && input.capacity > FREE_SEATS) input.capacity = FREE_SEATS;
       const created = await createEvent(input);
       const id = readEventId(created);
 

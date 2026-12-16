@@ -109,6 +109,17 @@ export function isSessionExpiredError(error: unknown): boolean {
   return !code || SESSION_ERROR_CODES.has(code);
 }
 
+/**
+ * No verdict from the API: it was never reached, it is overloaded, or it failed.
+ * Never a reason to drop what is on screen, and never an answer about a session.
+ */
+export function isTemporaryError(error: unknown): boolean {
+  if (!error) return false;
+  const status = statusOf(error);
+
+  return status === 0 || status === 429 || status >= 500;
+}
+
 /** A refusal a retry cannot improve: the answer is the answer. */
 export function isFinalError(error: unknown): boolean {
   const status = statusOf(error);

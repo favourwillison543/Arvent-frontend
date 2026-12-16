@@ -24,6 +24,8 @@ type Props = {
   onRsvp?: () => void;
   onRemind?: () => void;
   onSignIn?: () => void;
+  /** Paid events: guests are ticket holders, who get in with their ticket. */
+  onTicketAccess?: () => void;
 };
 
 /* Same four sample photos the host preview shows. Never the real album,
@@ -84,6 +86,7 @@ export default function InvitationMemories({
   onRsvp,
   onRemind,
   onSignIn,
+  onTicketAccess,
 }: Props) {
   /* The host has not opened the album: nothing a guest can do. */
   if (!enabled) {
@@ -130,11 +133,18 @@ export default function InvitationMemories({
 
         <p className="mt-1.5 font-display text-base font-bold">Restricted Access</p>
         <p className="ev-muted mx-auto mt-1 text-xs">
-          Only RSVP’d guests can view the album for {title}.
+          {onTicketAccess
+            ? `Only ticket holders can view the album for ${title}.`
+            : `Only RSVP’d guests can view the album for ${title}.`}
         </p>
 
-        {(onRsvp || onRemind) && (
+        {(onRsvp || onRemind || onTicketAccess) && (
           <div className="mt-3 grid gap-2">
+            {onTicketAccess && (
+              <Button onClick={onTicketAccess} size="sm" fullWidth>
+                Access as a guest
+              </Button>
+            )}
             {onRsvp && (
               <Button onClick={onRsvp} size="sm" fullWidth>
                 RSVP

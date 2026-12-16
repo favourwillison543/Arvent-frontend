@@ -4,11 +4,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle } from "lucide-react";
 import Button from "@/components/ui/Button";
+import { QueryTable, Sub } from "@/components/ui/DataTable";
 import { admin, type AdminDispute, type ListQuery } from "@/lib/api/admin";
 import { naira } from "@/lib/api/billing";
 import { describeError } from "@/lib/http/errorMessage";
 import { deadlineText } from "./deadline";
-import { Filters, label, ListShell, ReasonDialog, Row, useList, useRefresh, when } from "./kit";
+import { Filters, label, ReasonDialog, Status, useList, useRefresh, when } from "./kit";
 
 type Deciding = { dispute: AdminDispute; kind: "won" | "lost" | "withdraw" | "keep" };
 
@@ -87,41 +88,57 @@ export function Disputes() {
         query={query}
         setQuery={setQuery}
       />
-      <ListShell
+      <QueryTable
+        label="Chargebacks"
         list={list}
         empty="No chargebacks."
-        render={(d) => (
-          <Row
-            key={d.id}
-            title={`${boughtWhat(d)} · ${naira(d.amountKobo)}`}
-            meta={[
-              d.payment.event?.name,
-              `Paystack ${d.providerDisputeId}`,
-              d.payment.reference,
-              `since ${when(d.createdAt)}`,
-              d.reminderCount ? `${d.reminderCount} reminder(s)` : null,
-              d.providerResolution ? `result: ${d.providerResolution}` : null,
-              d.entitlement && d.entitlement !== "undecided"
-                ? `purchase ${d.entitlement}`
-                : null,
-              d.note,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            side={
+        columns={[
+          {
+            header: "Bought",
+            wrap: true,
+            cell: (d) => <>{boughtWhat(d)}<Sub>{d.payment.event?.name ?? "No event"}</Sub></>,
+          },
+          { header: "Amount", numeric: true, cell: (d) => naira(d.amountKobo) },
+          { header: "Payment", cell: (d) => <>{d.payment.reference}<Sub>Paystack {d.providerDisputeId}</Sub></> },
+          {
+            header: "Since",
+            cell: (d) => (
               <>
-                <p className="text-xs capitalize text-muted-foreground">{label(d.status)}</p>
+                {when(d.createdAt)}
+                {d.reminderCount > 0 && <Sub>{d.reminderCount} reminder(s)</Sub>}
+              </>
+            ),
+          },
+          {
+            header: "Status",
+            wrap: true,
+            cell: (d) => (
+              <>
+                <Status value={d.status} />
                 {d.status === "open" && (
-                  <p
-                    className={`flex items-center justify-end gap-1 text-xs font-semibold ${d.urgent ? "text-destructive" : ""}`}
+                  <span
+                    className={`mt-1 flex items-center gap-1 text-xs font-semibold ${d.urgent ? "text-destructive" : ""}`}
                   >
-                    {d.urgent && <AlertTriangle aria-hidden className="size-3.5" />}
+                    {d.urgent && <AlertTriangle aria-hidden className="size-3.5 shrink-0" />}
                     {deadlineText(d.dueAt)}
-                  </p>
+                  </span>
+                )}
+                {(d.providerResolution || d.note || (d.entitlement && d.entitlement !== "undecided")) && (
+                  <Sub>
+                    {[
+                      d.providerResolution && `result: ${d.providerResolution}`,
+                      d.entitlement && d.entitlement !== "undecided" && `purchase ${d.entitlement}`,
+                      d.note,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Sub>
                 )}
               </>
-            }
-            actions={
+            ),
+          },
+        ]}
+        actions={(d) =>
               d.status === "open" || d.status === "needs_review" ? (
                 <>
                   <Button
@@ -165,9 +182,7 @@ export function Disputes() {
                   </Button>
                 </>
               ) : null
-            }
-          />
-        )}
+        }
       />
       {deciding && (
         <ReasonDialog

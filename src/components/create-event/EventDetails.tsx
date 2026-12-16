@@ -6,8 +6,8 @@ import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
 import { EVENT_TITLE } from "@/components/ui/Container";
-import { FREE_SEATS } from "@/hooks/useCreateDraftEvent";
-import { usePlan } from "@/hooks/usePlan";
+import { FREE_SEATS, MAX_SEATS, SEAT_PRICE_KOBO, seatOptionFor } from "@/lib/utils/seatOptions";
+import { naira } from "@/lib/api/billing";
 import { fonts } from "./themes";
 import { onlinePlatforms, type Errors, type EventDraft, type Update } from "./draft";
 
@@ -47,10 +47,9 @@ export default function EventDetails({
   afterTitle?: ReactNode;
 }) {
   const font = fonts.find((f) => f.id === draft.fontId) ?? fonts[0];
-  // Seats that cost nothing more: what the plan includes, or what an edited event already has.
-  const { summary } = usePlan();
-  const included = summary?.peoplePerNewEvent ?? FREE_SEATS;
-  const paidFor = draft.seatsPaidFor ?? included;
+  // Seats that cost nothing more: the 30 every event includes, or what an edited event already has.
+  const paidFor = draft.seatsPaidFor ?? FREE_SEATS;
+  const seatOption = seatOptionFor(Number(draft.capacity), paidFor);
 
   return (
     <div className="space-y-6">
@@ -327,21 +326,22 @@ export default function EventDetails({
             aria-label="Spots"
             type="number"
             min={1}
-            max={100000}
+            max={Math.max(MAX_SEATS, paidFor)}
             inputMode="numeric"
             value={draft.capacity}
             onChange={(e) => update("capacity", e.target.value)}
             placeholder={`Spots (${paidFor} included)`}
           />
         </FieldRow>
-        {Number.isInteger(Number(draft.capacity)) && Number(draft.capacity) > paidFor && (
+        {seatOption && (
           <p className="-mt-1 px-1 text-xs text-muted-foreground">
-            {paidFor} spots are included.{" "}
+            This event has {paidFor} spots.{" "}
+            {seatOption === Number(draft.capacity) ? "For" : "The next size is"}{" "}
+            {seatOption.toLocaleString("en-NG")}:{" "}
             <span className="font-semibold text-foreground">
-              {Number(draft.capacity) - paidFor} extra × ₦100 = ₦
-              {((Number(draft.capacity) - paidFor) * 100).toLocaleString("en-NG")}
+              {(seatOption - paidFor).toLocaleString("en-NG")} more for {naira((seatOption - paidFor) * SEAT_PRICE_KOBO)}
             </span>
-            , paid securely after you save.
+            , paid once for this event after you save.
           </p>
         )}
 

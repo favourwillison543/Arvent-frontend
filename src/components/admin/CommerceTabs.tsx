@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import Button from "@/components/ui/Button";
+import { QueryTable, Sub } from "@/components/ui/DataTable";
 import Input from "@/components/ui/Input";
 import { koboFrom } from "@/components/tickets/TicketTypeDialog";
 import { admin, type AdminPayment, type ListQuery } from "@/lib/api/admin";
@@ -12,8 +13,7 @@ import {
   when,
   label,
   useList,
-  ListShell,
-  Row,
+  Status,
   Filters,
   ReasonDialog,
   useRefresh,
@@ -37,25 +37,26 @@ export function Orders() {
         setQuery={setQuery}
         search="Order reference or email"
       />
-      <ListShell
+      <QueryTable
+        label="Orders"
         list={list}
-        render={(o) => (
-          <Row
-            key={o.id}
-            title={`${o.reference} · ${o.event.name}`}
-            meta={`${o.purchaserName} · ${o.purchaserEmail} · ${when(o.createdAt)}${o.manualReviewReason ? ` · ${o.manualReviewReason}` : ""}`}
-            side={
+        empty="No orders found."
+        columns={[
+          { header: "Order", cell: (o) => <>{o.reference}<Sub>{when(o.createdAt)}</Sub></> },
+          { header: "Event", wrap: true, cell: (o) => o.event.name },
+          { header: "Buyer", wrap: true, cell: (o) => <>{o.purchaserName}<Sub>{o.purchaserEmail}</Sub></> },
+          { header: "Total", numeric: true, cell: (o) => naira(o.totalKobo) },
+          {
+            header: "Status",
+            wrap: true,
+            cell: (o) => (
               <>
-                <p className="font-semibold tabular-nums">
-                  {naira(o.totalKobo)}
-                </p>
-                <p className="text-xs capitalize text-muted-foreground">
-                  {label(o.status)}
-                </p>
+                <Status value={o.status} />
+                {o.manualReviewReason && <Sub>{o.manualReviewReason}</Sub>}
               </>
-            }
-          />
-        )}
+            ),
+          },
+        ]}
       />
     </>
   );
@@ -89,68 +90,87 @@ export function Payments() {
         setQuery={setQuery}
         search="Exact payment reference"
       />
-      <ListShell
+      <QueryTable
+        label="Transactions"
         list={list}
-        render={(p) => (
-          <Row
-            key={p.id}
-            title={`${p.reference} · ${label(p.purpose)}`}
-            meta={[
-              when(p.createdAt),
-              p.channel,
-              p.feeKobo != null ? `fee ${naira(p.feeKobo)}` : null,
-              p.commissionKobo != null
-                ? `commission ${naira(p.commissionKobo)}`
-                : null,
-              p.buyerChargeKobo
-                ? `buyer charge ${naira(p.buyerChargeKobo)}`
-                : null,
-              p.organizerProceedsKobo != null
-                ? `organiser ${naira(p.organizerProceedsKobo)}`
-                : null,
-              p.arventNetKobo != null
-                ? `Arvent net ${naira(p.arventNetKobo)}`
-                : null,
-              p.feeBearer === "subaccount"
-                ? "fee paid by organiser (old split)"
-                : null,
-              p.refunds.length ? `${p.refunds.length} refund(s)` : null,
-              p.gatewayResponse,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            side={
+        empty="No transactions found."
+        columns={[
+          {
+            header: "Transaction",
+            wrap: true,
+            cell: (p) => (
               <>
-                <p className="font-semibold tabular-nums">
-                  {naira(p.amountKobo)}
-                </p>
-                <p className="text-xs capitalize text-muted-foreground">
-                  {label(p.status)}
-                </p>
+                <span className="block first-letter:uppercase">{label(p.purpose)}</span>
+                <Sub>
+                  {p.reference}
+                  <br />
+                  {when(p.paidAt ?? p.createdAt)}
+                </Sub>
               </>
-            }
-            actions={
+            ),
+          },
+          {
+            header: "Status",
+            wrap: true,
+            cell: (p) => (
               <>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy === p.id}
-                  onClick={() => void reverify(p)}
-                >
-                  Re-verify
-                </Button>
-                {(p.status === "success" || p.status === "duplicate") && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setRefunding(p)}
-                  >
-                    Record refund
-                  </Button>
+                <Status value={p.status} />
+                {(p.channel || p.refunds.length > 0 || p.gatewayResponse) && (
+                  <Sub>
+                    {[
+                      p.channel && label(p.channel),
+                      p.refunds.length > 0 && `${p.refunds.length} refund(s)`,
+                      p.gatewayResponse,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Sub>
                 )}
               </>
-            }
-          />
+            ),
+          },
+          { header: "Paid", numeric: true, cell: (p) => naira(p.amountKobo) },
+          {
+            header: "Organiser gets",
+            numeric: true,
+            cell: (p) => (p.organizerProceedsKobo != null ? naira(p.organizerProceedsKobo) : "–"),
+          },
+          {
+            header: "Paystack fee",
+            numeric: true,
+            cell: (p) =>
+              p.feeKobo == null ? (
+                "–"
+              ) : (
+                <>
+                  {naira(p.feeKobo)}
+                  {p.feeBearer === "subaccount" && <Sub>paid by organiser (old split)</Sub>}
+                </>
+              ),
+          },
+          {
+            header: "Arvent net",
+            numeric: true,
+            cell: (p) => (
+              <>
+                {p.arventNetKobo != null ? naira(p.arventNetKobo) : "–"}
+                {p.commissionKobo != null && <Sub>commission {naira(p.commissionKobo)}</Sub>}
+                {!!p.buyerChargeKobo && <Sub>buyer charge {naira(p.buyerChargeKobo)}</Sub>}
+              </>
+            ),
+          },
+        ]}
+        actions={(p) => (
+          <>
+            <Button size="sm" variant="ghost" disabled={busy === p.id} onClick={() => void reverify(p)}>
+              Re-verify
+            </Button>
+            {(p.status === "success" || p.status === "duplicate") && (
+              <Button size="sm" variant="outline" onClick={() => setRefunding(p)}>
+                Record refund
+              </Button>
+            )}
+          </>
         )}
       />
       {refunding && (
@@ -255,46 +275,32 @@ export function Refunds() {
         query={query}
         setQuery={setQuery}
       />
-      <ListShell
+      <QueryTable
+        label="Refunds"
         list={list}
-        render={(r) => (
-          <Row
-            key={r.id}
-            title={`${r.payment.reference} · ${naira(r.amountKobo)}`}
-            meta={`${r.reason} · by ${r.initiatedBy ?? "–"} · ${when(r.createdAt)}${r.providerReference ? ` · ${r.providerReference}` : ""}`}
-            side={
-              <p className="text-xs capitalize text-muted-foreground">
-                {label(r.status)}
-              </p>
-            }
-            actions={
-              ["pending", "processing", "needs_attention"].includes(r.status) ? (
-                <>
-                  <Button
-                    size="sm"
-                    onClick={() => setActing({ id: r.id, kind: "complete" })}
-                  >
-                    Complete
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setActing({ id: r.id, kind: "fail" })}
-                  >
-                    Failed
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setActing({ id: r.id, kind: "cancel" })}
-                  >
-                    Cancel
-                  </Button>
-                </>
-              ) : null
-            }
-          />
-        )}
+        empty="No refunds found."
+        columns={[
+          { header: "Payment", cell: (r) => <>{r.payment.reference}<Sub>{when(r.createdAt)}</Sub></> },
+          { header: "Amount", numeric: true, cell: (r) => naira(r.amountKobo) },
+          { header: "Reason", wrap: true, cell: (r) => <>{r.reason}<Sub>by {r.initiatedBy ?? "–"}</Sub></> },
+          { header: "Paystack reference", cell: (r) => r.providerReference ?? "–" },
+          { header: "Status", cell: (r) => <Status value={r.status} /> },
+        ]}
+        actions={(r) =>
+          ["pending", "processing", "needs_attention"].includes(r.status) ? (
+            <>
+              <Button size="sm" onClick={() => setActing({ id: r.id, kind: "complete" })}>
+                Complete
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setActing({ id: r.id, kind: "fail" })}>
+                Failed
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setActing({ id: r.id, kind: "cancel" })}>
+                Cancel
+              </Button>
+            </>
+          ) : null
+        }
       />
       {acting && (
         <ReasonDialog

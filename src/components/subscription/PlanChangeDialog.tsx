@@ -8,9 +8,8 @@ import type { PlanCatalogEntry, PlanSummary } from "@/lib/api/plans";
 import { longDay } from "./format";
 import type { PlanAction } from "./planActions";
 
-/** "100 people and 100 Memories photos", from the plan itself. */
-const perEvent = (plan: PlanCatalogEntry) =>
-  `${plan.peoplePerEvent !== undefined ? `${plan.peoplePerEvent} people and ` : ""}${plan.memoriesPhotosPerEvent} Memories photos`;
+/** "100 Memories photos", from the plan itself. */
+const perEvent = (plan: PlanCatalogEntry) => `${plan.memoriesPhotosPerEvent} Memories photos`;
 
 function explain(plan: PlanCatalogEntry, action: PlanAction, summary: PlanSummary): string[] {
   const allowance = `${plan.monthlyEvents} new events a month, with ${perEvent(plan)} for each event you create on it.`;

@@ -6,6 +6,18 @@ import { naira } from "@/lib/api/billing";
 import { RsvpBar } from "@/components/invitation/RsvpBlock";
 import { UNAVAILABLE, when, usePublicTypes } from "./publicTypes";
 
+/** The way in for someone who already bought: ticket reference, then an emailed code. */
+function TicketAccessLink({ onAccess }: { onAccess: () => void }) {
+  return (
+    <p className="ev-muted text-center text-xs">
+      Have a ticket?{" "}
+      <button type="button" onClick={onAccess} className="font-semibold underline underline-offset-2">
+        Access as a guest
+      </button>
+    </p>
+  );
+}
+
 /**
  * The invitation's answer box for a paid event: what is on sale and the way
  * to buy. No account is needed; Paystack takes the payment.
@@ -14,10 +26,13 @@ export function TicketPanel({
   slug,
   onBuy,
   onRecover,
+  onAccess,
 }: {
   slug: string;
   onBuy: () => void;
   onRecover: () => void;
+  /** Left out once this device is already in as a guest. */
+  onAccess?: () => void;
 }) {
   const query = usePublicTypes(slug);
   const all = query.data?.ticketTypes ?? [];
@@ -67,6 +82,11 @@ export function TicketPanel({
       <Button className="mt-4" fullWidth disabled={!onSale} onClick={onBuy}>
         Get tickets
       </Button>
+      {onAccess && (
+        <div className="mt-4">
+          <TicketAccessLink onAccess={onAccess} />
+        </div>
+      )}
       <button
         type="button"
         onClick={onRecover}
@@ -82,9 +102,11 @@ export function TicketPanel({
 export function TicketMobileBar({
   slug,
   onBuy,
+  onAccess,
 }: {
   slug: string;
   onBuy: () => void;
+  onAccess?: () => void;
 }) {
   const query = usePublicTypes(slug);
   const onSale = (query.data?.ticketTypes ?? []).some(
@@ -98,6 +120,11 @@ export function TicketMobileBar({
           {onSale ? "Get tickets" : "Tickets not on sale"}
         </Button>
       </div>
+      {onAccess && (
+        <div className="px-2 pb-1 pt-2">
+          <TicketAccessLink onAccess={onAccess} />
+        </div>
+      )}
     </RsvpBar>
   );
 }

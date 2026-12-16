@@ -7,7 +7,10 @@ import { http } from "@/lib/http/client";
  */
 
 export type Page<T> = { items: T[]; nextCursor: string | null };
-export type ListQuery = { status?: string; q?: string; eventId?: string; cursor?: string };
+export type ListQuery = { status?: string; q?: string; eventId?: string; action?: string; cursor?: string };
+
+/** Rows on one page of an admin table. */
+const PAGE_SIZE = 25;
 
 export type AdminOverview = {
   paymentsMode: "test" | "live" | "disabled";
@@ -257,7 +260,7 @@ export type AdminAudit = {
 
 const list = <T>(path: string) => (query: ListQuery = {}) =>
   http.get<Page<T>>(`/admin/${path}`, {
-    params: Object.fromEntries(Object.entries(query).filter(([, v]) => v)),
+    params: { ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)), limit: PAGE_SIZE },
   });
 
 /** The signed-in admin, and whether this session passed the emailed code. */
@@ -385,7 +388,7 @@ export const admin = {
     http.get<WaitlistSummary>("/admin/waitlist/summary", { params: role ? { role } : {} }),
   waitlistEntries: (query: WaitlistQuery) =>
     http.get<Page<WaitlistPerson>>("/admin/waitlist/entries", {
-      params: Object.fromEntries(Object.entries(query).filter(([, v]) => v)),
+      params: { ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)), limit: PAGE_SIZE },
     }),
   exportWaitlist: () => http.post<string>("/admin/waitlist/export"),
 };

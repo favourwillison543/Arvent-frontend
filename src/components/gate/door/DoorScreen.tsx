@@ -15,7 +15,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import ThemeShell from "@/components/create-event/ThemeShell";
-import { withPassStyle } from "@/components/guest-pass/passDraft";
+import { fonts } from "@/components/create-event/themes";
 import { fmtDate, fmtTime } from "@/components/create-event/format";
 import Button from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Avatar";
@@ -151,6 +151,7 @@ export default function DoorScreen() {
   }
 
   const draft = event.draft;
+  const font = fonts.find((f) => f.id === draft.fontId) ?? fonts[0];
   const rows = door.guests as DoorGuestItem[];
   const summary = (door as typeof door & { summary?: DoorSummary }).summary;
 
@@ -248,10 +249,10 @@ export default function DoorScreen() {
           : "Every expected guest is already inside. Add a walk-in if someone arrives without an RSVP.";
 
   return (
-    <ThemeShell draft={withPassStyle({ ...draft, effectId: "none" }, event.passStyle)}>
-      <main className="ev-dash min-h-dvh pb-[calc(var(--app-bottom-nav-h,0px)+env(safe-area-inset-bottom)+3rem)] text-foreground">
+    <ThemeShell draft={draft}>
+      <main className="min-h-dvh pb-[calc(var(--app-bottom-nav-h,0px)+env(safe-area-inset-bottom)+3rem)] text-foreground">
         {/* Top bar */}
-        <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-md">
+        <header className="sticky top-0 z-30 border-b border-border/70 bg-[color:var(--ev-surface)] backdrop-blur-xl">
           <div
             className={`${DASH_WRAP} flex h-14 items-center justify-between gap-4`}
           >
@@ -277,7 +278,7 @@ export default function DoorScreen() {
               <p className="text-xs font-medium text-muted-foreground">
                 Door list{when ? ` · ${when}` : ""}
               </p>
-              <h1 className="mt-1 break-words font-display text-2xl font-bold tracking-tight sm:text-3xl">
+              <h1 className={`mt-1 break-words text-3xl leading-tight sm:text-4xl ${font.className}`}>
                 {draft.title || "Untitled event"}
               </h1>
             </div>
@@ -344,6 +345,7 @@ export default function DoorScreen() {
 
         {/* Guest list */}
         <section className={`${DASH_WRAP} mt-4`}>
+          <div className="rounded-panel border border-border bg-[color:var(--ev-surface2)] p-4 backdrop-blur-xl sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div
               role="group"
@@ -542,6 +544,7 @@ export default function DoorScreen() {
               )}
             </div>
           )}
+          </div>
         </section>
 
         {/* Check-in confirmation */}

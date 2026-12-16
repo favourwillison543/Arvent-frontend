@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { eventEmails, type EmailWaitReason, type UnsentEmail } from "@/lib/api/eventEmails";
 import { describeError } from "@/lib/http/errorMessage";
+import { loadError } from "@/lib/http/queryState";
 
 export const eventEmailKeys = {
   status: (eventId: string) => ["event-emails", eventId, "status"] as const,
@@ -101,7 +102,7 @@ function Unsent({ eventId }: { eventId: string }) {
   });
 
   if (unsent.isLoading) return <SkeletonRows count={3} className="mt-3" />;
-  if (unsent.error || !unsent.data)
+  if (loadError(unsent) || !unsent.data)
     return (
       <p role="alert" className="mt-3 text-sm text-destructive">
         {describeError(unsent.error, "We couldn’t load this list.")}

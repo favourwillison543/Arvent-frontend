@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Button from "@/components/ui/Button";
+import { QueryTable, Sub } from "@/components/ui/DataTable";
 import { Modal } from "@/components/ui/Modal";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import {
@@ -17,8 +18,7 @@ import {
   when,
   label,
   useList,
-  ListShell,
-  Row,
+  Status,
   Filters,
   ReasonDialog,
   useRefresh,
@@ -37,24 +37,21 @@ export function Organizers() {
         setQuery={setQuery}
         search="Search name or email"
       />
-      <ListShell
+      <QueryTable
+        label="Organisers"
         list={list}
-        render={(o) => (
-          <Row
-            key={o.id}
-            title={o.name || o.email}
-            meta={`${o.email} · ${o.events} events · joined ${when(o.createdAt)}${o.emailVerified ? "" : " · email not verified"}`}
-            side={
-              o.suspended ? (
-                <span className="text-destructive">Suspended</span>
-              ) : null
-            }
-            actions={
-              <Button size="sm" variant="outline" onClick={() => setOpen(o.id)}>
-                Open
-              </Button>
-            }
-          />
+        empty="No organisers found."
+        columns={[
+          { header: "Organiser", wrap: true, cell: (o) => <>{o.name || o.email}<Sub>{o.email}</Sub></> },
+          { header: "Events", numeric: true, cell: (o) => o.events },
+          { header: "Email", cell: (o) => (o.emailVerified ? "Verified" : "Not verified") },
+          { header: "Joined", cell: (o) => when(o.createdAt) },
+          { header: "Account", cell: (o) => <Status value={o.suspended ? "suspended" : "active"} /> },
+        ]}
+        actions={(o) => (
+          <Button size="sm" variant="outline" onClick={() => setOpen(o.id)}>
+            Open
+          </Button>
         )}
       />
       {open && <OrganizerDialog id={open} onClose={() => setOpen(null)} />}

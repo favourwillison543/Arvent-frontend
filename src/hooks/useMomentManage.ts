@@ -14,13 +14,14 @@ import {
   type MomentLifecycleAction,
 } from "@/lib/api/moments";
 import type { CreateMomentInput, MomentKind } from "@/lib/types/moment";
+import { loadError } from "@/lib/http/queryState";
 
 const mineKey = (id: string) => ["moment", "mine", id] as const;
 
 /** One of my Moments in any state (draft, published, archived), for editing. */
 export function useMyMoment(id: string | undefined) {
   const query = useQuery({ queryKey: mineKey(id ?? ""), queryFn: () => getMyMoment(id!), enabled: !!id, retry: false });
-  return { moment: query.data, loading: query.isLoading, error: query.error };
+  return { moment: query.data, loading: query.isLoading, error: loadError(query) };
 }
 
 export type SaveMomentInput = { values: CreateMomentInput; status: "draft" | "published"; id?: string };
@@ -75,5 +76,5 @@ export function useLinkableEvents(kind: MomentKind, linkable: boolean) {
     enabled: isAuthenticated && linkable,
     staleTime: 60_000,
   });
-  return { events: query.data?.items ?? [], loading: query.isLoading && linkable, error: query.error };
+  return { events: query.data?.items ?? [], loading: query.isLoading && linkable, error: loadError(query) };
 }

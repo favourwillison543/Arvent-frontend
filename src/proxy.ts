@@ -1,3 +1,4 @@
+
 import { NextResponse, type NextRequest } from "next/server";
 
 import {
@@ -40,6 +41,7 @@ function isProtectedRoute(pathname: string) {
     pathname === "/settings" ||
     pathname.startsWith("/settings/") ||
     pathname === "/notifications" ||
+    pathname === "/analytics" ||
     pathname === "/archived" ||
     pathname.startsWith("/archived/") ||
     pathname === "/events" ||
@@ -116,6 +118,7 @@ async function resume(request: NextRequest) {
     verdict === "authenticated" ? returnTo : "/login",
     request.url,
   );
+
   // `/login` with a `returnTo` is never bounced back here, so this cannot loop.
   if (verdict !== "authenticated") {
     destination.searchParams.set("returnTo", returnTo);
@@ -150,7 +153,7 @@ export async function proxy(request: NextRequest) {
     /*
      * `/login?registered=1` is the hand-off from sign-up, and sign-up ends the
      * session it started. If that logout failed, the surviving session would
-     * send the new organizer to /home — past the notice that tells them to log
+     * send the new organizer to `/home` — past the notice that tells them to log
      * in, and signed in on a password they typed once. The notice wins: the
      * form renders, and the login that follows overwrites whatever is left.
      */
@@ -159,8 +162,13 @@ export async function proxy(request: NextRequest) {
 
     if (handOffFromSignUp) return NextResponse.next();
 
-    if (hasAccess && (await verifySession(cookie, request.headers)).verdict === "authenticated") {
-      return NextResponse.redirect(new URL(safeReturnTo(returnTo), request.url));
+    if (
+      hasAccess &&
+      (await verifySession(cookie, request.headers)).verdict === "authenticated"
+    ) {
+      return NextResponse.redirect(
+        new URL(safeReturnTo(returnTo), request.url),
+      );
     }
 
     // A `returnTo` means a renewal was already tried, or there was none to try.
@@ -223,11 +231,11 @@ export async function proxy(request: NextRequest) {
 
   switch (check.verdict) {
     case "authenticated":
+    case "unreachable":
       return NextResponse.next();
+
     case "unauthenticated":
       return NextResponse.redirect(getSignInUrl(request));
-    default:
-      return unverifiedSessionPage(request);
   }
 }
 
@@ -237,6 +245,7 @@ export const config = {
     "/settings/:path*",
     "/archived/:path*",
     "/notifications",
+    "/analytics",
     "/events/:path*",
     "/login/:path*",
     "/register/:path*",

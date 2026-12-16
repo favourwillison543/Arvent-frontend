@@ -7,6 +7,7 @@ import { getEvent, updateEvent } from "@/lib/api/events";
 
 import type { UpdateEventInput } from "@/lib/types/event";
 import { describeError } from "@/lib/http/errorMessage";
+import { isFirstLoad, loadError } from "@/lib/http/queryState";
 
 import { eventKeys } from "@/hooks/useEvents";
 
@@ -35,13 +36,15 @@ export function useEvent(id: string) {
     },
   });
 
+  const error = loadError(eventQuery);
+
   return {
     event: eventQuery.data,
-    isLoading: eventQuery.isLoading,
-    error: eventQuery.error,
+    isLoading: isFirstLoad(eventQuery),
+    error,
     /** Ready-to-show sentence instead of a bare status code. */
-    errorMessage: eventQuery.error
-      ? describeError(eventQuery.error, "We couldn't load this event.")
+    errorMessage: error
+      ? describeError(error, "We couldn't load this event.")
       : undefined,
     refetch: eventQuery.refetch,
     updateEvent: updateMutation.mutateAsync,

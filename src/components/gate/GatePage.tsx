@@ -20,7 +20,9 @@ import NoticeScreen from "@/components/ui/NoticeScreen";
 import FloatingBar from "@/components/ui/FloatingBar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import ThemeShell from "@/components/create-event/ThemeShell";
-import { passDraft } from "@/components/guest-pass/passDraft";
+import { eventToDraft } from "@/components/create-event/eventToDraft";
+import { fonts } from "@/components/create-event/themes";
+import type { Event } from "@/lib/types/event";
 
 type GateView = "waiting" | "inside" | "all";
 
@@ -126,9 +128,10 @@ export function GatePage() {
   const summary = (gateState as typeof gateState & { summary?: GateSummary })
     .summary;
 
-  // The door list wears the event's theme (or the organizer's pass look).
+  // The door list wears the event's own theme, exactly as the invitation does.
   const design = event ?? session?.event;
-  const draft = useMemo(() => passDraft(design ?? {}), [design]);
+  const draft = useMemo(() => eventToDraft((design ?? {}) as Event), [design]);
+  const font = fonts.find((f) => f.id === draft.fontId) ?? fonts[0];
 
   const retry = () => {
     void (async () => {
@@ -271,7 +274,7 @@ export function GatePage() {
             <p className="text-xs font-medium text-muted-foreground">
               Door list
             </p>
-            <h1 className="mt-1 break-words font-display text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className={`mt-1 break-words text-3xl leading-tight sm:text-4xl ${font.className}`}>
               {eventName}
             </h1>
           </div>
@@ -303,6 +306,7 @@ export function GatePage() {
       </section>
 
       <section className={`${DASH_WRAP} mt-4`}>
+        <div className="rounded-panel border border-border bg-[color:var(--ev-surface2)] p-4 backdrop-blur-xl sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div
             role="group"
@@ -464,6 +468,7 @@ export function GatePage() {
             )}
           </div>
         )}
+        </div>
       </section>
 
       {revokeModalOpen && (

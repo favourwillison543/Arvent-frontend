@@ -16,6 +16,7 @@ import { describeError } from "@/lib/http/errorMessage";
 
 import { barLabel, change, rangeText } from "./finance";
 import MoneyChart from "./MoneyChart";
+import { loadError } from "@/lib/http/queryState";
 
 const PERIODS: [FinancePeriod, string][] = [
   ["today", "Today"],
@@ -75,7 +76,7 @@ export function FinanceReport() {
         ) : null}
       </section>
 
-      {!ready || wrongWay ? null : report.error ? (
+      {!ready || wrongWay ? null : loadError(report) ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface p-4">
           <p role="alert" className="text-sm text-destructive-ink">
             {describeError(report.error, "We couldn’t load the revenue report.")}

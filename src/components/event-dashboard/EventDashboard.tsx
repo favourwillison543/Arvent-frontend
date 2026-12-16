@@ -11,6 +11,7 @@ import {
 } from "@/components/create-event/rsvpSymbols";
 import { computeStats } from "@/lib/utils/seats";
 import { GuestAvatar } from "@/components/ui/GuestAvatar";
+import { usePages } from "@/components/ui/DataTable";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { timeAgo, useDashboard } from "./ui";
 import { useActions } from "./EventActions";
@@ -108,18 +109,18 @@ function EventActivity() {
 
       return entries;
     })
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    .slice(0, 8);
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const { rows, pager } = usePages("Activity", activity, 8);
 
   return (
     <Panel>
       <SectionHeader
         title="Activity"
-        description={activity.length ? "Latest replies and check-ins" : undefined}
+        description={activity.length ? "Replies and check-ins, newest first" : undefined}
       />
       <ul className="mt-4 space-y-1">
         {activity.length ? (
-          activity.map((item, index) => (
+          rows.map((item, index) => (
             <li
               key={`${item.at}-${index}`}
               className="flex items-center gap-3 rounded-field px-1 py-2.5"
@@ -139,6 +140,7 @@ function EventActivity() {
           </li>
         )}
       </ul>
+      {pager}
     </Panel>
   );
 }

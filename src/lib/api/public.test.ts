@@ -30,7 +30,9 @@ vi.mock("@/lib/http/client", () => ({
 import {
   claimGuestPass,
   getGuestPass,
+  getGuestEmailPreferences,
   passSession,
+  updateGuestEmailPreferences,
   updateGuestRsvp,
 } from "@/lib/api/public";
 import type { GuestPassAnswer, PublicEvent } from "@/lib/api/public";
@@ -100,6 +102,24 @@ describe("claimGuestPass", () => {
     expect(post).toHaveBeenCalledWith(
       "/public/guest/pass/session",
       { token: "agp_01a1" },
+      { baseURL: "/" },
+    );
+  });
+});
+
+describe("guest email preferences", () => {
+  // The pass cookie is `Path=/public/guest`: under `/backend` it would not be sent.
+  it("reads and changes them at the address the pass cookie is sent to", async () => {
+    get.mockResolvedValue({});
+    patch.mockResolvedValue({});
+
+    await getGuestEmailPreferences();
+    await updateGuestEmailPreferences({ reminders: false });
+
+    expect(get).toHaveBeenCalledWith("/public/guest/notifications", { baseURL: "/" });
+    expect(patch).toHaveBeenCalledWith(
+      "/public/guest/notifications",
+      { reminders: false },
       { baseURL: "/" },
     );
   });

@@ -108,6 +108,7 @@ export function InvitationPage() {
   const [buyOpen, setBuyOpen] = useState(false);
   const [ticketRecoverOpen, setTicketRecoverOpen] = useState(false);
   const [recoverOpen, setRecoverOpen] = useState(false);
+  const [ticketAccessOpen, setTicketAccessOpen] = useState(false);
 
   const photos: MemoryPhoto[] = (memoriesQuery.gallery?.photos ?? []).map(
     (photo) => ({
@@ -394,6 +395,11 @@ export function InvitationPage() {
 
   // Paid events sell tickets instead of taking RSVPs (spec §7).
   const paid = event.admissionMethod === "paid_tickets";
+  // "Have a ticket? Access as a guest", until this device is in as one.
+  const openTicketAccess =
+    paid && !guest && !guestQuery.isLoading
+      ? () => setTicketAccessOpen(true)
+      : undefined;
 
   return (
     <ThemeShell draft={draft}>
@@ -408,6 +414,7 @@ export function InvitationPage() {
               slug={slug}
               onBuy={() => setBuyOpen(true)}
               onRecover={() => setTicketRecoverOpen(true)}
+              onAccess={openTicketAccess}
             />
           ) : (
             <RsvpPanel {...rsvp} />
@@ -456,7 +463,8 @@ export function InvitationPage() {
               photos={photos}
               total={photoTotal}
               loading={memoriesQuery.isLoading}
-              onRsvp={() => setSheetOpen(true)}
+              onRsvp={paid ? undefined : () => setSheetOpen(true)}
+              onTicketAccess={openTicketAccess}
               onRemind={() => setRemindOpen(true)}
             />
             <InvitationSimilar events={similar} />
@@ -505,7 +513,11 @@ export function InvitationPage() {
       />
 
       {paid ? (
-        <TicketMobileBar slug={slug} onBuy={() => setBuyOpen(true)} />
+        <TicketMobileBar
+          slug={slug}
+          onBuy={() => setBuyOpen(true)}
+          onAccess={openTicketAccess}
+        />
       ) : (
         <RsvpMobileBar {...rsvp} />
       )}
@@ -560,12 +572,23 @@ export function InvitationPage() {
         onClose={() => setRecoverOpen(false)}
         onRecovered={guestQuery.onRecovered}
       />
+      <PassRecoveryDialog
+        kind="ticket"
+        slug={slug}
+        open={ticketAccessOpen}
+        onClose={() => setTicketAccessOpen(false)}
+        onRecovered={(recovered) => {
+          guestQuery.onRecovered(recovered);
+          toast.success("You’re in. This page now knows you as a guest.");
+        }}
+      />
 
       <GuestPassDialog
         open={passOpen}
         link={newPass}
         status={passStatus}
         pass={passFacts}
+        draft={draft}
         passStyle={event.passStyle}
         onClose={() => setPassOpen(false)}
       />

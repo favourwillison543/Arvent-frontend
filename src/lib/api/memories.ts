@@ -7,6 +7,8 @@ import type {
   MemoryGallery,
   MemoryPhoto,
   MemorySettings,
+  MemoryStyle,
+  MemoryStyleInput,
   PublicMemoryGallery,
   UploadMemoryInput,
 } from "@/lib/types/memory";
@@ -65,6 +67,19 @@ function toSettings(value: unknown): MemorySettings {
   };
 }
 
+/** The host's look, or `null` for the standard one (also when the answer predates looks). */
+function toStyle(value: unknown): MemoryStyle | null {
+  if (!isRecord(value)) return null;
+  const text = (v: unknown) => (typeof v === "string" && v ? v : null);
+
+  return {
+    layout: value.layout === "prints" || value.layout === "film" ? value.layout : "grid",
+    title: text(value.title),
+    message: text(value.message),
+    openingPhoto: isRecord(value.openingPhoto) ? (value.openingPhoto as MemoryPhoto) : null,
+  };
+}
+
 /**
  * `GET /events/{eventId}/memories` — verified shape:
  *
@@ -103,6 +118,7 @@ export async function getMemories(
     // The host's own gallery is theirs to contribute to whenever it is open.
     canUpload: settings.enabled,
     storageFull: usage.isFull === true,
+    style: toStyle(record(body).style),
     nextCursor: page.nextCursor,
   };
 }
@@ -141,6 +157,7 @@ export async function getPublicMemories(
     access: "public",
     canUpload: gallery.canUpload === true,
     storageFull: gallery.storageFull === true,
+    style: toStyle(record(body).style),
     nextCursor: page.nextCursor,
   };
 }
@@ -204,3 +221,14 @@ export async function updateMemorySettings(
   return toSettings(answer.settings);
 }
 
+/** Plus and Pro only: anyone else gets 403 `PLAN_FEATURE_REQUIRED`. */
+export async function saveMemoryStyle(eventId: string, style: MemoryStyleInput) {
+  const body = await http.put<unknown>(endpoints.events.memoryStyle(eventId), style);
+
+  return toStyle(record(body).style);
+}
+
+/** Back to the standard look, on any plan. The photos are untouched. */
+export function resetMemoryStyle(eventId: string) {
+  return http.delete<{ style: null }>(endpoints.events.memoryStyle(eventId));
+}

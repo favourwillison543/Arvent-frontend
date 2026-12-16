@@ -167,6 +167,43 @@ export async function getGateList(
   };
 }
 
+export type GateList = Awaited<ReturnType<typeof getGateList>>;
+
+/**
+ * Everyone on the door list, following `nextCursor`: an event can hold far more
+ * people than the 100 one page carries, and a guest the door can't see is a
+ * guest it sends home. The totals are the last page's, the freshest.
+ */
+export async function getWholeGateList(eventId: string, params: { search?: string } = {}): Promise<GateList> {
+  let page = await getGateList(eventId, { ...params, limit: 100 });
+  let guests = page.guests;
+
+  while (page.nextCursor) {
+    page = await getGateList(eventId, { ...params, limit: 100, cursor: page.nextCursor });
+    guests = [...guests, ...page.guests];
+  }
+
+  return { ...page, guests };
+}
+
+/** The list after one guest's arrival, so a check-in doesn't have to read a long list again. */
+export function withArrival(list: GateList, row: GateGuestRow): GateList {
+  const before = list.guests.find((guest) => guest.id === row.id);
+  if (!before) return list;
+
+  const first = before.checkedInCount === 0;
+  return {
+    ...list,
+    attendance:
+      first && list.attendance
+        ? { ...list.attendance, checkedIn: list.attendance.checkedIn + 1 }
+        : list.attendance,
+    guests: list.guests.map((guest) =>
+      guest.id === row.id ? normaliseDoorGuest({ ...guest, ...row }) : guest,
+    ),
+  };
+}
+
 /**
  * `POST /events/{id}/guests/{guestId}/check-in` (PRD §7).
  *

@@ -14,6 +14,7 @@ import { PAGE_TITLE } from "@/components/ui/Container";
 import EventPreview from "@/components/create-event/EventPreview";
 import { eventToDraft } from "@/components/create-event/eventToDraft";
 import { fmtDate, fmtTime } from "@/components/create-event/format";
+import { loadError } from "@/lib/http/queryState";
 
 type PublicEvent = Parameters<typeof eventToDraft>[0] & {
   id: string;
@@ -314,7 +315,7 @@ export default function DiscoverPage() {
               </div>
             ))}
           </div>
-        ) : query.error ? (
+        ) : loadError(query) ? (
           <div role="alert" className="rounded-sheet border border-border bg-surface p-6">
             <h2 className={SECTION_TITLE}>We couldn’t load events right now</h2>
             <p className="mt-2 text-sm text-muted-foreground">

@@ -248,6 +248,31 @@ export function getGuestPass(slug?: string) {
   );
 }
 
+/** One guest's email choices for one event. `unsubscribedAll` overrides both switches. */
+export type GuestEmailPreferences = {
+  email: string | null;
+  updates: boolean;
+  reminders: boolean;
+  unsubscribedAll: boolean;
+};
+
+/**
+ * `/public/guest/notifications` — for the pass cookie `claimGuestPass` sets. No
+ * `X-Event-Slug`: it would let another guest session on this device answer.
+ */
+export function getGuestEmailPreferences() {
+  return http.get<GuestEmailPreferences>(endpoints.public.guestNotifications, {
+    baseURL: API_SAME_ORIGIN,
+  });
+}
+
+/** Turning either one on also lifts "unsubscribed from all". */
+export function updateGuestEmailPreferences(data: { updates?: boolean; reminders?: boolean }) {
+  return http.patch<GuestEmailPreferences>(endpoints.public.guestNotifications, data, {
+    baseURL: API_SAME_ORIGIN,
+  });
+}
+
 export function updateGuestRsvp(data: UpdateRsvpInput, slug?: string) {
   // The answer is `{ guest }`; unwrapped here so every caller keeps one shape.
   return http
@@ -295,6 +320,22 @@ export function requestPassRecoveryCode(slug: string, passReference: string) {
 export function verifyPassRecoveryCode(slug: string, passReference: string, code: string) {
   return http
     .post<{ guest: Guest }>(endpoints.public.passRecoveryVerify(slug), { passReference, code })
+    .then(guestOf);
+}
+
+/**
+ * Step 1 of "Have a ticket? Access as a guest": email a code to the address that
+ * bought the ticket. The answer is the same for every reference, so it never
+ * says whether one exists.
+ */
+export function requestTicketAccessCode(slug: string, reference: string) {
+  return http.post<{ message: string }>(endpoints.public.ticketAccessRequest(slug), { reference });
+}
+
+/** Step 2: the emailed code → this event's guest session, in the API's httpOnly cookie. */
+export function verifyTicketAccessCode(slug: string, reference: string, code: string) {
+  return http
+    .post<{ guest: Guest }>(endpoints.public.ticketAccessVerify(slug), { reference, code })
     .then(guestOf);
 }
 

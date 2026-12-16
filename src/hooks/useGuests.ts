@@ -10,6 +10,7 @@ import {
 } from "@/lib/api/guests";
 import type { AddGuestInput, GetGuestsParams } from "@/lib/api/guests";
 import { describeError } from "@/lib/http/errorMessage";
+import { isFirstLoad, loadError } from "@/lib/http/queryState";
 
 export function useGuests(
   eventId: string,
@@ -74,15 +75,17 @@ export function useGuests(
       regenerateGuestToken(eventId, guestId),
   });
 
+  const error = loadError(guestsQuery);
+
   return {
     guests: guestsQuery.data?.items ?? [],
     /** Event-wide totals from the API (RSVP submissions vs people attending). */
     summary: guestsQuery.data?.summary,
-    isLoading: guestsQuery.isLoading,
-    error: guestsQuery.error,
+    isLoading: isFirstLoad(guestsQuery),
+    error,
     /** Ready-to-show sentence for the guest tables. */
-    errorMessage: guestsQuery.error
-      ? describeError(guestsQuery.error, "We couldn't load the guest list.")
+    errorMessage: error
+      ? describeError(error, "We couldn't load the guest list.")
       : undefined,
 
     addGuest: addMutation.mutateAsync,

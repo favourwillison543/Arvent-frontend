@@ -15,6 +15,7 @@ import {
 } from "@/lib/api/billing";
 import { describeError } from "@/lib/http/errorMessage";
 import PayoutSetup, { Fact, PAYOUTS_KEY } from "./PayoutSetupDialog";
+import { loadError } from "@/lib/http/queryState";
 
 const STATUS: Record<PayoutAccount["status"], string> = {
   active: "Active",
@@ -67,7 +68,7 @@ export default function PayoutsSection() {
         <VerifyEmail />
       ) : state.isLoading ? (
         <SkeletonRows count={2} className="mt-6" />
-      ) : state.error ? (
+      ) : loadError(state) ? (
         <p role="alert" className="mt-5 text-sm text-destructive">
           {describeError(state.error, "We couldn’t load your payout details.")}
         </p>

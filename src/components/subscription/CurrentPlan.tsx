@@ -22,11 +22,11 @@ function statusLine(s: PlanSummary): string {
 
 /**
  * The plan you're on and the three separate counts: events this period
- * (limited), what each new event holds (people and Memories photos, fixed per
- * event), and Moments (no limit).
+ * (limited), Memories photos per new event (fixed when it is created), and
+ * Moments (no limit). Guest capacity belongs to each event, not to the plan.
  */
 export default function CurrentPlan({ summary }: { summary: PlanSummary }) {
-  const { events, peoplePerNewEvent: people } = summary;
+  const { events } = summary;
   const reachedNote =
     events.remaining === 0
       ? `You’ve used this period’s events. New ones open on ${longDay(events.resetsAt)}${summary.plan === "pro" ? "" : ", or upgrade now"}. Existing events keep working.`
@@ -48,14 +48,6 @@ export default function CurrentPlan({ summary }: { summary: PlanSummary }) {
       </div>
 
       <dl className="mt-6 grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
-        {people !== undefined && (
-          <div>
-            <dt className="text-sm font-semibold">People per new event</dt>
-            <dd className="mt-1 text-sm text-muted-foreground">
-              {people} people. Need more for one event? Add seats to that event.
-            </dd>
-          </div>
-        )}
         <div>
           <dt className="text-sm font-semibold">Memories per new event</dt>
           <dd className="mt-1 text-sm text-muted-foreground">

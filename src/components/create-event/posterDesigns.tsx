@@ -1891,7 +1891,7 @@
      "ref-after-hours": AfterHours,
    };
    
-   /* Artwork only (no text), used by the preview harness. Safe to delete. */
+   /* Artwork only (no text), printed on event tickets. */
    export const ART: Record<string, () => ReactNode> = {
      "template-chika-poster": CakeArt,
      "template-owambe-poster": DrumArt,

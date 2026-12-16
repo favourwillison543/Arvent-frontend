@@ -8,7 +8,7 @@ import { apiOrigin } from "@/lib/config/api";
 
 export const metadata: Metadata = {
   title: "Plans | Arvent",
-  description: "Free, Plus and Pro: how many events you can create each month and how many people and Memories photos each event holds.",
+  description: "Free, Plus and Pro: how many events you can create each month and how many Memories photos each event holds.",
 };
 
 /** Prices come from the API, so the page can never show a figure the checkout won't charge. */
@@ -29,9 +29,9 @@ const NOTES = [
   { q: "How does paying work?", a: "Plus and Pro are paid one month at a time. Nothing renews automatically: we email you before your month ends, and if you don’t renew you move back to Free." },
   { q: "Can I change plans?", a: "Upgrading starts straight away with a fresh month. Switching to a lower plan starts when your current month ends." },
   { q: "What counts as an event?", a: "Every event you create in the month, including drafts. Deleting or archiving one doesn’t give the slot back. Your allowance resets each month." },
-  { q: "What happens to my events if I move down?", a: "Nothing is deleted or switched off. Each event keeps the people and Memories allowance it was created with." },
+  { q: "What happens to my events if I move down?", a: "Nothing is deleted or switched off. Each event keeps the Memories allowance it was created with and any guest seats you bought for it." },
   { q: "Are Moments included?", a: "Yes, on every plan, with no limit. Moments never use your event allowance." },
-  { q: "Need more room for one event?", a: "Add seats or a photo pack to that event whenever you like. It applies to that event only." },
+  { q: "Need more guests at one event?", a: "That isn’t a plan benefit. Every event includes 30 seats on any plan, and you can raise one event to 50, 100 or any bigger number in total, at ₦100 a seat, paid once. It applies to that event only." },
 ] as const;
 
 export default async function PlansPage() {
@@ -41,7 +41,7 @@ export default async function PlansPage() {
     <PageShell
       title="Start free,"
       accent="grow when you need to."
-      intro="Every plan has the full guest experience. Paid plans let you create more events each month, host more people and keep more Memories."
+      intro="Every plan has the full guest experience. Paid plans let you create more events each month, keep more Memories and make each gallery your own."
       wide
     >
       {plans ? (

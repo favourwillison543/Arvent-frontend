@@ -70,6 +70,8 @@ export type Guest = {
   selfServiceAvailable?: boolean;
   /** The reference the pass and the door use (`6VFP-NM7M`). */
   passReference?: string;
+  /** Here through a paid ticket: the place belongs to the order, so there is no RSVP to change. */
+  hasTicket?: boolean;
   respondedAt?: string | null;
   /** 1 + additionalGuestCount: the guest and everyone they bring. */
   partySize?: number;

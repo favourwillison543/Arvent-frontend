@@ -10,19 +10,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * so `gallery.photos.map` threw and the screen said "Memories could not be
  * loaded". These tests pin the mapping that replaced it.
  */
-const { get, patch, post } = vi.hoisted(() => ({
+const { get, patch, post, put, del } = vi.hoisted(() => ({
+  put: vi.fn(),
+  del: vi.fn(),
   get: vi.fn(),
   patch: vi.fn(),
   post: vi.fn(),
 }));
 
 vi.mock("@/lib/http/client", () => ({
-  http: { get, patch, post, delete: vi.fn() },
+  http: { get, patch, post, put, delete: del },
 }));
 
 import {
   getMemories,
   getPublicMemories,
+  resetMemoryStyle,
+  saveMemoryStyle,
   updateMemorySettings,
   uploadPublicMemory,
 } from "@/lib/api/memories";
@@ -209,5 +213,40 @@ describe("updateMemorySettings", () => {
       memoriesEnabled: true,
       memoriesAccess: "public",
     });
+  });
+});
+
+describe("the gallery's look (Customisable Memories)", () => {
+  const answer = { photoCount: 1, memoriesEnabled: true, canUpload: true, storageFull: false, items: [photo], nextCursor: null };
+
+  it("keeps the standard look when the host hasn't chosen one, or the answer predates looks", async () => {
+    get.mockResolvedValueOnce({ ...answer, style: null });
+    expect((await getPublicMemories("party")).style).toBeNull();
+    get.mockResolvedValueOnce(answer);
+    expect((await getPublicMemories("party")).style).toBeNull();
+  });
+
+  it("reads the host's layout, words and opening photo, and falls back to the grid for an unknown layout", async () => {
+    get.mockResolvedValueOnce({
+      ...answer,
+      style: { layout: "prints", title: "Ada & Tobi", message: "Thank you", openingPhoto: photo },
+    });
+    expect((await getPublicMemories("party")).style).toEqual({
+      layout: "prints", title: "Ada & Tobi", message: "Thank you", openingPhoto: photo,
+    });
+    get.mockResolvedValueOnce({ ...answer, style: { layout: "cube", title: "", message: null, openingPhoto: null } });
+    expect((await getPublicMemories("party")).style).toEqual({
+      layout: "grid", title: null, message: null, openingPhoto: null,
+    });
+  });
+
+  it("saves the whole look, and resets it with a delete", async () => {
+    const look = { layout: "film", title: null, message: "Hello", openingPhotoId: "photo-1" } as const;
+    put.mockResolvedValue({ style: { layout: "film", title: null, message: "Hello", openingPhoto: photo } });
+    expect((await saveMemoryStyle("event-1", look))?.layout).toBe("film");
+    expect(put).toHaveBeenCalledWith("/events/event-1/memories/style", look);
+
+    await resetMemoryStyle("event-1");
+    expect(del).toHaveBeenCalledWith("/events/event-1/memories/style");
   });
 });

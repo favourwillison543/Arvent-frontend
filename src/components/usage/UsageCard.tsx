@@ -12,12 +12,19 @@ import { useOnReturn } from "@/hooks/useOnReturn";
 import {
   naira,
   usage,
-  type CapacityQuote,
   type EventUsage,
 } from "@/lib/api/billing";
 import { describeError } from "@/lib/http/errorMessage";
 
 import { checkoutPhotos, checkoutSeats } from "./checkout";
+import { loadError } from "@/lib/http/queryState";
+import { LARGEST_OPTION, MAX_SEATS } from "@/lib/utils/seatOptions";
+
+/** The quick choices left (50, 100); a bigger number can always be typed. */
+const seatOptions = (data: EventUsage) => data.capacity.options ?? [];
+const canAddSeats = (data: EventUsage) =>
+  data.capacity.authorisedCapacity < MAX_SEATS;
+const count = (n: number) => n.toLocaleString("en-NG");
 
 export const usageKey = (eventId: string) => ["usage", eventId] as const;
 
@@ -62,17 +69,17 @@ export default function UsageCard({
       <SectionHeader
         align="start"
         eyebrow="Usage"
-        title="Seats and photos"
+        title="Guest capacity and photos"
         description={
           data
-            ? `${data.capacity.includedSeats} seats and ${data.memories.includedPhotos} Memories photos are included with this event. Add more whenever you like: ${naira(data.capacity.seatPriceKobo)} a seat, or a photo pack for this event only.`
+            ? `Every event includes ${data.capacity.includedSeats} seats, whatever your plan. Raise the total to 50, 100 or any bigger number at ${naira(data.capacity.seatPriceKobo)} a seat, or add a photo pack. Both are paid once, for this event only.`
             : "What this event includes, and how to add more."
         }
       />
 
       {query.isLoading ? (
         <SkeletonRows count={2} className="mt-4" />
-      ) : query.error || !data ? (
+      ) : loadError(query) || !data ? (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p role="alert" className="text-sm text-destructive">
             {describeError(query.error, "We couldn’t load this event’s usage.")}
@@ -88,12 +95,12 @@ export default function UsageCard({
       ) : (
         <div className="mt-5 space-y-5">
           <Meter
-            label="Seats"
+            label="Guest capacity"
             used={data.capacity.committedSeats}
             total={data.capacity.configured}
             detail={seatDetail(data)}
             action={
-              showBuy ? (
+              showBuy && canAddSeats(data) ? (
                 <Button
                   size="sm"
                   disabled={!canBuy}
@@ -201,6 +208,8 @@ export function BuyMoreButton({
   const [open, setOpen] = useState(false);
   const data = query.data;
   if (readOnly) return null;
+  // The event already holds the most there is.
+  if (kind === "seats" && data && !canAddSeats(data)) return null;
 
   return (
     <>
@@ -233,9 +242,11 @@ export function BuyMoreButton({
 
 function seatDetail(data: EventUsage) {
   const c = data.capacity;
-  return c.purchasedSeats > 0
-    ? `${c.includedSeats} included + ${c.purchasedSeats} bought`
-    : `${c.includedSeats} included`;
+  const owned =
+    c.purchasedSeats > 0
+      ? `${c.includedSeats} included + ${c.purchasedSeats} bought`
+      : `${c.includedSeats} included`;
+  return `${owned} · ${c.remaining} available`;
 }
 
 function Meter({
@@ -278,111 +289,152 @@ function Meter({
   );
 }
 
-/** Pick the new total; the API prices only the seats the event doesn't have yet. */
+/**
+ * Guest capacity for this one event: a total of 50, 100 or a bigger number the
+ * organiser types, at the API's price per seat. The API prices the checkout.
+ * Nothing changes until the payment is confirmed.
+ */
 export function BuySeatsDialog({
   eventId,
   usage: data,
   onClose,
-  suggested,
+  needed = 0,
   reason,
   onPay,
 }: {
   eventId: string;
   usage: EventUsage;
   onClose: () => void;
-  /** The total to start from, when something needs a known number of seats. */
-  suggested?: number;
+  /** The total that must fit, when something needs a known number of seats. */
+  needed?: number;
   /** Why the organiser was sent here. */
   reason?: string;
   /** Runs just before leaving for Paystack. */
   onPay?: () => void;
 }) {
-  const current = data.capacity.authorisedCapacity;
-  const [target, setTarget] = useState(String(suggested ?? current + 10));
-  const [quote, setQuote] = useState<CapacityQuote | null>(null);
+  const c = data.capacity;
+  const options = seatOptions(data).filter((o) => o.capacity >= needed);
+  const least = Math.max(LARGEST_OPTION, c.authorisedCapacity, needed - 1) + 1;
+  const [target, setTarget] = useState<number | "own">(
+    options[0]?.capacity ?? "own",
+  );
+  const [own, setOwn] = useState(needed > LARGEST_OPTION ? String(needed) : "");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const stopped = useCheckoutReset(eventId, () => {
-    setBusy(false);
-    setQuote(null);
-  });
-  const wanted = Number(target);
-  const valid =
-    Number.isInteger(wanted) && wanted > current && wanted <= 100_000;
-
-  const price = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      setQuote((await usage.quote(eventId, wanted)).quote);
-    } catch (cause) {
-      setError(describeError(cause, "We couldn’t price those seats."));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const stopped = useCheckoutReset(eventId, () => setBusy(false));
+  const typed = Number(own);
+  const ownFits =
+    Number.isInteger(typed) && typed >= least && typed <= MAX_SEATS;
+  const ownSeats = typed - c.authorisedCapacity;
+  const chosen =
+    target !== "own"
+      ? options.find((o) => o.capacity === target)
+      : ownFits
+        ? {
+            capacity: typed,
+            additionalSeats: ownSeats,
+            totalKobo: ownSeats * c.seatPriceKobo,
+          }
+        : undefined;
 
   const pay = async () => {
+    if (!chosen) return;
     setBusy(true);
     onPay?.();
-    if (!(await checkoutSeats(eventId, wanted))) stopped();
+    if (!(await checkoutSeats(eventId, chosen.capacity))) stopped();
   };
 
   return (
-    <Modal title="Add seats" onClose={onClose}>
+    <Modal title="Guest capacity" onClose={onClose}>
       {reason && <p className="mb-3 text-sm font-semibold">{reason}</p>}
       <p className="text-sm text-muted-foreground">
-        This event can hold {current} people. Extra seats are{" "}
-        {naira(data.capacity.seatPriceKobo)} each and are added once payment is
-        confirmed.
+        Pay once for this event only. It isn’t part of a plan, and the seats are
+        added when your payment is confirmed.
       </p>
-      <div className="mt-4">
-        <Input
-          label="New total seats"
-          type="number"
-          inputMode="numeric"
-          min={current + 1}
-          value={target}
-          onChange={(e) => {
-            setTarget(e.target.value);
-            setQuote(null);
-          }}
-        />
-      </div>
 
-      {quote && (
-        <dl className="mt-4 space-y-1.5 rounded-field border border-border bg-dashboard p-4 text-sm">
-          <Row
-            label="Seats you have"
-            value={String(quote.authorisedCapacity)}
+      <fieldset className="mt-4 grid min-w-0 gap-2.5 sm:grid-cols-2">
+        <legend className="sr-only">New total capacity</legend>
+        {options.map((o) => (
+          <label
+            key={o.capacity}
+            className="flex cursor-pointer flex-col gap-1 rounded-panel border border-border bg-dashboard p-4 transition hover:border-muted-foreground has-[:checked]:border-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2"
+          >
+            <input
+              type="radio"
+              name="seat-option"
+              value={o.capacity}
+              checked={target === o.capacity}
+              onChange={() => setTarget(o.capacity)}
+              className="sr-only"
+            />
+            <span className="font-display text-lg font-bold">
+              {o.capacity} people
+            </span>
+            <span className="text-sm text-muted-foreground">
+              +{o.additionalSeats} seats · {naira(o.totalKobo)}
+            </span>
+          </label>
+        ))}
+        <label className="flex cursor-pointer flex-col gap-1 rounded-panel border border-border bg-dashboard p-4 transition hover:border-muted-foreground has-[:checked]:border-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 sm:col-span-2">
+          <input
+            type="radio"
+            name="seat-option"
+            value="own"
+            checked={target === "own"}
+            onChange={() => setTarget("own")}
+            className="sr-only"
           />
-          <Row label="Extra seats" value={String(quote.additionalSeats)} />
-          <Row label="Total" value={naira(quote.totalKobo)} strong />
-        </dl>
+          <span className="font-display text-lg font-bold">
+            Enter your own number
+          </span>
+          <span className="text-sm text-muted-foreground">
+            {count(least)} people or more · {naira(c.seatPriceKobo)} a seat
+          </span>
+        </label>
+      </fieldset>
+      {target === "own" && (
+        <div className="mt-2.5">
+          <Input
+            aria-label="Total number of people"
+            aria-invalid={own !== "" && !ownFits}
+            type="number"
+            inputMode="numeric"
+            min={least}
+            max={MAX_SEATS}
+            value={own}
+            onChange={(e) => setOwn(e.target.value)}
+            placeholder="Total people, for example 300"
+          />
+          {own !== "" && !ownFits && (
+            <p role="alert" className="mt-1.5 text-xs text-destructive">
+              Enter a whole number from {count(least)} to {count(MAX_SEATS)}.
+            </p>
+          )}
+        </div>
       )}
 
-      {error && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <dl className="mt-4 space-y-1.5 rounded-field border border-border bg-dashboard p-4 text-sm">
+        <Row label="Current capacity" value={String(c.configured)} />
+        <Row label="Occupied seats" value={String(c.committedSeats)} />
+        <Row label="Available seats" value={String(c.remaining)} />
+        {chosen && (
+          <>
+            <Row label="Seats being added" value={`+${count(chosen.additionalSeats)}`} />
+            <Row label="Amount to pay" value={naira(chosen.totalKobo)} strong />
+          </>
+        )}
+      </dl>
 
       <div className="mt-6 flex justify-end gap-3">
         <Button variant="outline" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
-        {quote && quote.requestedCapacity === wanted ? (
-          <Button
-            disabled={busy || quote.additionalSeats === 0}
-            onClick={() => void pay()}
-          >
-            {busy ? "Opening secure checkout…" : `Pay ${naira(quote.totalKobo)}`}
-          </Button>
-        ) : (
-          <Button disabled={busy || !valid} onClick={() => void price()}>
-            {busy ? "Checking…" : "See price"}
-          </Button>
-        )}
+        <Button disabled={busy || !chosen} onClick={() => void pay()}>
+          {busy
+            ? "Opening secure checkout…"
+            : chosen
+              ? `Pay ${naira(chosen.totalKobo)}`
+              : "Choose a capacity"}
+        </Button>
       </div>
     </Modal>
   );

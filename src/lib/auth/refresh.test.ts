@@ -15,6 +15,7 @@ import { refreshSession } from "@/lib/auth/refresh";
 
 beforeEach(() => {
   post.mockReset();
+  vi.stubGlobal("navigator", {}); // no Web Locks, unless a test brings them
 });
 
 afterEach(() => {
@@ -39,14 +40,14 @@ describe("refreshSession", () => {
 
     settle?.({ status: 200 });
 
-    await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+    await expect(Promise.all([first, second])).resolves.toEqual(["renewed", "renewed"]);
   });
 
   it("posts to /auth/refresh — the path the refresh cookie is scoped to", async () => {
     post.mockResolvedValue({ status: 200 });
     vi.stubGlobal("window", {});
 
-    await expect(refreshSession()).resolves.toBe(true);
+    await expect(refreshSession()).resolves.toBe("renewed");
 
     /*
      * Not `/backend/auth/refresh`. The API scopes the refresh cookie to
@@ -66,11 +67,18 @@ describe("refreshSession", () => {
     );
   });
 
-  it("reports a dead refresh token as `false` instead of throwing", async () => {
-    post.mockRejectedValue(new Error("401"));
+  it("reports a refused refresh token as `refused` instead of throwing", async () => {
+    post.mockRejectedValue({ response: { status: 401 } });
     vi.stubGlobal("window", {});
 
-    await expect(refreshSession()).resolves.toBe(false);
+    await expect(refreshSession()).resolves.toBe("refused");
+  });
+
+  it.each([undefined, 429, 500, 503])("never calls a session over when nobody gave a verdict (%s)", async (status) => {
+    post.mockRejectedValue(status ? { response: { status } } : new Error("Network Error"));
+    vi.stubGlobal("window", {});
+
+    await expect(refreshSession()).resolves.toBe("unreachable");
   });
 
   it("tries again after a failed attempt", async () => {
@@ -78,14 +86,42 @@ describe("refreshSession", () => {
     post.mockResolvedValueOnce({ status: 200 });
     vi.stubGlobal("window", {});
 
-    await expect(refreshSession()).resolves.toBe(false);
-    await expect(refreshSession()).resolves.toBe(true);
+    await expect(refreshSession()).resolves.toBe("unreachable");
+    await expect(refreshSession()).resolves.toBe("renewed");
 
     expect(post).toHaveBeenCalledTimes(2);
   });
 
+  it("makes a second tab wait, so one refresh token is never spent twice", async () => {
+    let queue: Promise<unknown> = Promise.resolve();
+    const request = vi.fn((_name: string, run: () => Promise<unknown>) => {
+      const turn = queue.then(run);
+      queue = turn;
+      return turn;
+    });
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("navigator", { locks: { request } });
+
+    let busy = 0;
+    let most = 0;
+    post.mockImplementation(async () => {
+      most = Math.max(most, (busy += 1));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      busy -= 1;
+      return { status: 200 };
+    });
+
+    // Another tab is another copy of this module, sharing only the browser's locks.
+    vi.resetModules();
+    const otherTab = await import("@/lib/auth/refresh");
+
+    await expect(Promise.all([refreshSession(), otherTab.refreshSession()])).resolves.toEqual(["renewed", "renewed"]);
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(most).toBe(1);
+  });
+
   it("does nothing on the server, where the cookies are not", async () => {
-    await expect(refreshSession()).resolves.toBe(false);
+    await expect(refreshSession()).resolves.toBe("refused");
 
     expect(post).not.toHaveBeenCalled();
   });

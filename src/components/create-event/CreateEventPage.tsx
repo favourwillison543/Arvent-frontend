@@ -15,6 +15,7 @@ import EventPreview, { POSTER_FRAME } from "./EventPreview";
 import EventSettings from "./EventSettings";
 import StyleRail from "./StyleRail";
 import PosterPicker from "./PostPicker";
+import { FREE_SEATS, MAX_SEATS, seatOptionFor } from "@/lib/utils/seatOptions";
 import ThemeShell from "./ThemeShell";
 import { Icon } from "@/components/ui/Icon";
 import { defaultDraft, type Errors, type Update } from "./draft";
@@ -26,7 +27,6 @@ import {
   useCreateDraftEvent,
   toCreateEventInput,
   resolveImageUrl,
-  FREE_SEATS,
 } from "@/hooks/useCreateDraftEvent";
 import { useEvent } from "@/hooks/useEvent";
 import { describeError } from "@/lib/http/errorMessage";
@@ -222,7 +222,7 @@ function CreateEventContent() {
    *             address is given, and `location` is 1–500)
    *   description  ≤5,000, and required by the product: the invitation always
    *             says something about the event
-   *   capacity  1–100,000 when set
+   *   capacity  1–100 when set (or what the event already owns)
    *
    * A 400 from the API is the fallback, never the first answer.
    */
@@ -262,8 +262,10 @@ function CreateEventContent() {
     if (capacity) {
       const seats = Number(capacity);
 
-      if (!Number.isInteger(seats) || seats < 1 || seats > 100_000)
-        found.capacity = "Spots must be a whole number between 1 and 100,000.";
+      const most = Math.max(MAX_SEATS, draft.seatsPaidFor ?? 0);
+
+      if (!Number.isInteger(seats) || seats < 1 || seats > most)
+        found.capacity = `Spots must be a whole number between 1 and ${most.toLocaleString("en-NG")}.`;
     }
 
     setErrors(found);
@@ -297,6 +299,7 @@ function CreateEventContent() {
     draft.onlineJoinUrl,
     draft.description,
     draft.capacity,
+    draft.seatsPaidFor,
     draft.paidTickets,
     draft.ticketTypes,
     editId,
@@ -329,8 +332,11 @@ function CreateEventContent() {
       // documents no body at all.
       const created = await createAndPublish(draft);
 
-      const wantedSeats = Number(draft.capacity);
-      const coveredSeats = created.capacityAllowance?.authorisedCapacity ?? FREE_SEATS;
+      // More people than the event includes: the capacity to pay for.
+      const seatOption = seatOptionFor(
+        Number(draft.capacity),
+        created.capacityAllowance?.authorisedCapacity ?? FREE_SEATS,
+      );
 
       if (draft.paidTickets) {
         // Ticket types go in once the event exists; any above the included
@@ -342,7 +348,7 @@ function CreateEventContent() {
             ? `Draft saved with ${added} ticket type${added === 1 ? "" : "s"}. The rest are added once your seats are paid for.`
             : "Draft saved. Set up payouts, then publish.",
         );
-        if (wantedSeats > coveredSeats && (await checkoutSeats(created.id, wantedSeats))) {
+        if (seatOption && (await checkoutSeats(created.id, seatOption))) {
           clearDraft();
           return;
         }
@@ -358,7 +364,7 @@ function CreateEventContent() {
 
       // More than the included seats: the event is live with those, and the
       // organiser pays for the rest on Paystack (applied after payment).
-      if (wantedSeats > coveredSeats && (await checkoutSeats(created.id, wantedSeats))) {
+      if (seatOption && (await checkoutSeats(created.id, seatOption))) {
         clearDraft();
         return;
       }
@@ -426,8 +432,10 @@ function CreateEventContent() {
         if (!(cause instanceof ApiError) || cause.code !== "CAPACITY_PURCHASE_REQUIRED" || !input.capacity)
           throw cause;
         const { capacity, ...rest } = input;
+        const option = seatOptionFor(capacity, draft.seatsPaidFor ?? FREE_SEATS);
+        if (!option) throw cause;
         await updateEvent(rest);
-        if (await checkoutSeats(editId, capacity)) {
+        if (await checkoutSeats(editId, option)) {
           clearDraft();
           return;
         }

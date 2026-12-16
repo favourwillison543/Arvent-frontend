@@ -5,6 +5,7 @@ import {
   getPublicEvent,
   getPublicEventUpdates,
 } from "@/lib/api/public";
+import { loadError } from "@/lib/http/queryState";
 
 export function usePublicEvent(slug: string) {
   const eventQuery = useQuery({
@@ -24,6 +25,6 @@ export function usePublicEvent(slug: string) {
     updates: updatesQuery.data?.items ?? [],
     isLoading: eventQuery.isLoading,
     isLoadingUpdates: updatesQuery.isLoading,
-    error: eventQuery.error,
+    error: loadError(eventQuery),
   };
 }

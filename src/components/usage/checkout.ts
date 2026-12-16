@@ -5,7 +5,7 @@ import { describeError } from "@/lib/http/errorMessage";
 import { isAlreadyPaid } from "@/lib/http/errors";
 
 /**
- * Sends the organiser to Paystack for extra seats or a Memories pack. The API
+ * Sends the organiser to Paystack for a bigger guest capacity or a Memories pack. The API
  * prices it and applies it only after the payment is verified; Paystack returns
  * to `/events/:id/usage/complete`. `false` when checkout could not start (the
  * reason is already on screen as a toast).

@@ -23,9 +23,9 @@ const NOTE_MAX = 140;
 
 /**
  * The organiser's ticket designer (spec §7): theme, font, accent colour,
- * classic or tear-off layout, the event image and a note on every ticket,
+ * the event image and a note on every ticket,
  * with a live preview of exactly what buyers get. The same look is used on
- * guest passes and the door list.
+ * guest passes.
  */
 export default function TicketLook({
   eventId,
@@ -49,6 +49,7 @@ export default function TicketLook({
     PASS_THEMES.find((t) => t.id === style.themeId) ??
     themes.find((t) => t.id === draft.themeId) ??
     themes[0];
+  const around = themes.find((t) => t.id === draft.themeId) ?? themes[0];
   const dirty = JSON.stringify(style) !== JSON.stringify(passStyle ?? {});
 
   const save = async () => {
@@ -75,14 +76,15 @@ export default function TicketLook({
   return (
     <Collapsible
       title="Ticket look"
-      description="How tickets look for buyers, on guest passes and on the door list."
+      description="How tickets and guest passes look. The page around them keeps your event’s theme."
       defaultOpen
     >
-      {/* Live preview, painted in the chosen theme. */}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+      {/* Live preview, on the event's own theme like the buyer's page. */}
       <div
-        className="ev rounded-panel p-4"
-        data-mode={theme.mode}
-        style={themeStyle(theme)}
+        className="ev min-w-0 rounded-panel p-4"
+        data-mode={around.mode}
+        style={themeStyle(around)}
       >
         <TicketCard
           eventName={draft.title || "Your event"}
@@ -90,12 +92,17 @@ export default function TicketLook({
           holderName="Ada Obi"
           reference="7K2Q-4M3X"
           status="Valid"
+          when="Sat, 21 Dec · 6:00 PM"
+          price="₦5,000"
           image={draft.image || null}
+          themeId={draft.themeId}
+          posterId={draft.posterId}
+          fontId={draft.fontId}
           style={style}
         />
       </div>
 
-      <fieldset disabled={readOnly || busy} className="mt-5 space-y-4">
+      <fieldset disabled={readOnly || busy} className="min-w-0 space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Select
             label="Theme"
@@ -114,7 +121,7 @@ export default function TicketLook({
             value={style.fontId ?? ""}
             onChange={(e) => set("fontId", e.target.value || undefined)}
           >
-            <option value="">Default</option>
+            <option value="">Match invitation</option>
             {fonts.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
@@ -154,23 +161,12 @@ export default function TicketLook({
 
         <div className="flex flex-wrap gap-x-6 gap-y-3">
           <div>
-            <p className="text-sm font-semibold">Layout</p>
-            <div className="mt-2 flex gap-2">
-              <Chip selected={style.layout !== "stub"} onClick={() => set("layout", undefined)}>
-                Classic
-              </Chip>
-              <Chip selected={style.layout === "stub"} onClick={() => set("layout", "stub")}>
-                Tear-off stub
-              </Chip>
-            </div>
-          </div>
-          <div>
             <p className="text-sm font-semibold">Event image</p>
             <div className="mt-2 flex gap-2">
-              <Chip selected={style.poster !== "show"} onClick={() => set("poster", undefined)}>
+              <Chip selected={style.poster === "hide"} onClick={() => set("poster", "hide")}>
                 Hide
               </Chip>
-              <Chip selected={style.poster === "show"} onClick={() => set("poster", "show")}>
+              <Chip selected={style.poster !== "hide"} onClick={() => set("poster", undefined)}>
                 Show
               </Chip>
             </div>
@@ -199,6 +195,7 @@ export default function TicketLook({
           </div>
         )}
       </fieldset>
+      </div>
     </Collapsible>
   );
 }

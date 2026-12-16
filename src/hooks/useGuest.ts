@@ -24,6 +24,7 @@ import type {
   UpdateRsvpInput,
 } from "@/lib/types/guest";
 import { rememberGuestSlug, rememberedGuestSlug } from "@/lib/utils/guestSlug";
+import { loadError } from "@/lib/http/queryState";
 
 export type { GuestSession };
 
@@ -169,6 +170,8 @@ export function useGuest(
     if (guest && slug) queryClient.setQueryData(myRsvpKey, { signedIn: true, guest });
     void queryClient.invalidateQueries({ queryKey: myRsvpKey });
     void queryClient.invalidateQueries({ queryKey });
+    // An album for guests only opens as soon as this device is known.
+    if (slug) void queryClient.invalidateQueries({ queryKey: ["public-memories", slug] });
     // The remaining-seats count on the invitation changes with every reply.
     if (slug) void queryClient.invalidateQueries({ queryKey: ["public-event", slug] });
     if (slug) void queryClient.invalidateQueries({ queryKey: ["public-guest-list", slug] });
@@ -226,7 +229,7 @@ export function useGuest(
     reference: guestQuery.data?.reference,
 
     isLoading: claim.isPending || guestQuery.isLoading || myRsvpQuery.isLoading,
-    error: claim.error ?? guestQuery.error,
+    error: claim.error ?? loadError(guestQuery),
 
     submitRsvp: rsvpMutation.mutateAsync,
     updateRsvp: updateRsvpMutation.mutateAsync,

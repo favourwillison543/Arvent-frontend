@@ -65,7 +65,7 @@ export default function PurchaseComplete() {
     );
     const what =
       purchase.type === "additional_capacity"
-        ? `Your event now holds ${purchase.targetCapacity ?? "more"} people.`
+        ? `Your event now holds up to ${purchase.targetCapacity ?? "more"} people.`
         : `${purchase.quantity} photos were added to this event’s Memories.`;
     return <NoticeScreen eyebrow="All set" title="Payment successful" description={what} actions={finish} />;
   }
